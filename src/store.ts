@@ -5,6 +5,77 @@ export interface DocMeta {
   ruta: string;
 }
 
+export type TipoMiembro = 'persona' | 'mascota';
+
+export interface FichaSalud {
+  nombreId: string;
+  tipo: TipoMiembro;
+  nombreCompleto?: string;
+  dni?: string;
+  nhc?: string;
+  grupoSanguineo?: string;
+  direccion?: string;
+  telefono?: string;
+  telefonoEmergencia?: string;
+  microchip?: string;
+  afecciones?: string;
+  alergias?: string;
+  medicacion?: string;
+  docs?: DocMeta[];
+}
+
+export type TipoEventoSalud =
+  | 'Vacuna'
+  | 'Desparasitación'
+  | 'Revisión médica'
+  | 'Analítica'
+  | 'Toma de medicación';
+
+export const TIPOS_EVENTO_SALUD: TipoEventoSalud[] = [
+  'Vacuna',
+  'Desparasitación',
+  'Revisión médica',
+  'Analítica',
+  'Toma de medicación',
+];
+
+export const GRUPOS_SANGUINEOS = ['', 'O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'];
+
+export type TipoCombustible = 'Gasolina' | 'Diésel' | 'Híbrido' | 'Eléctrico';
+
+export const TIPOS_COMBUSTIBLE: TipoCombustible[] = [
+  'Gasolina',
+  'Diésel',
+  'Híbrido',
+  'Eléctrico',
+];
+
+export interface VehiculoPerfil {
+  nombre: string;
+  matricula?: string;
+  combustible?: TipoCombustible;
+  kilometraje?: number;
+}
+
+export const INTERVENCIONES_TALLER = [
+  'Cambio de aceite',
+  'Filtro de aceite',
+  'Filtro de aire',
+  'Filtro de gasolina / combustible',
+  'Filtro de habitáculo / polen',
+  'Neumáticos (cambio, equilibrado o rotación)',
+  'Correa de distribución / accesorios',
+  'Frenos (pastillas y/o discos)',
+  'Batería',
+  'Chapa y pintura',
+  'Bujías / Calentadores',
+  'Líquidos (frenos, refrigerante, limpiaparabrisas)',
+  'Revisión general / Pre-ITV',
+  'ITV',
+  'Seguro del vehículo',
+  'Otra avería o reparación',
+] as const;
+
 export interface Registro {
   id: string;
   concepto: string;
@@ -19,7 +90,22 @@ export interface Registro {
   hora: string | null;
   nota: string | null;
   vehiculo?: string | null;
+  kmIntervencion?: number | null;
+  tipoIntervencion?: string | null;
+  taller?: string | null;
+  proximaFecha?: string | null;
+  proximosKm?: number | null;
+  tipoSalud?: TipoEventoSalud | null;
+  observacionesSalud?: string | null;
+  pendienteManual?: boolean;
   docs?: DocMeta[];
+}
+
+export function esRegistroCompletado(r: Registro, hoyIso = hoy()): boolean {
+  if (!r.esCita) return Boolean(r.pagado);
+  if (r.pagado) return true;
+  if (r.pendienteManual) return false;
+  return (r.fechaFin || r.fecha) < hoyIso;
 }
 
 export const MESES = [
@@ -40,16 +126,22 @@ export const MESES = [
 export const DIAS_PRUEBA = 15;
 const MS_DIA = 24 * 60 * 60 * 1000;
 
+function inicioDiaLocal(ms: number): number {
+  const d = new Date(ms);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+
 export function estadoPrueba(inicioMs: number, ahoraMs = Date.now()) {
-  const transcurridoMs = Math.max(0, ahoraMs - inicioMs);
-  const diasTranscurridos = Math.floor(transcurridoMs / MS_DIA);
+  const inicioDia = inicioDiaLocal(inicioMs);
+  const hoyDia = inicioDiaLocal(ahoraMs);
+  const diasTranscurridos = Math.max(0, Math.round((hoyDia - inicioDia) / MS_DIA));
   const diasRestantes = Math.max(0, DIAS_PRUEBA - diasTranscurridos);
-  const expirada = transcurridoMs >= DIAS_PRUEBA * MS_DIA;
+  const expirada = diasTranscurridos >= DIAS_PRUEBA;
   return { diasTranscurridos, diasRestantes, expirada };
 }
 
 export const CATS_GASTO = ['Vehículos', 'Hogar', 'Seguros', 'Ocio', 'Salud', 'Colegio', 'Mascotas'];
-export const CATS_CITA = ['Salud', 'Colegio', 'Mascotas', 'Trámites'];
+export const CATS_CITA = ['Salud', 'Vehículos', 'Colegio', 'Mascotas', 'Trámites'];
 export const CATS_BASE = ['Vehículos', 'Hogar', 'Seguros', 'Ocio', 'Salud', 'Colegio', 'Mascotas', 'Trámites'];
 export const MIEMBROS = ['Toda la familia', 'Yo', 'Mascota'];
 export const REPETICIONES = ['No se repite', 'Mensual', 'Anual'];

@@ -1,7 +1,31 @@
-import { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  Camera,
+  Car,
+  ChevronDown,
+  ChevronUp,
+  FileUp,
+  HeartPulse,
+} from 'lucide-react';
+import { borrarDoc, guardarDoc, reducirImagen } from '../archivos';
+import { CameraModal } from '../components/CameraModal';
 import { DialogModal } from '../components/DialogModal';
+import { DocViewerModal } from '../components/DocViewerModal';
 import { PWAInstallButton } from '../pwa/PWAComponents';
-import { DIAS_PRUEBA, MIEMBROS, Registro } from '../store';
+import {
+  DIAS_PRUEBA,
+  DocMeta,
+  FichaSalud,
+  GRUPOS_SANGUINEOS,
+  MIEMBROS,
+  Registro,
+  TIPOS_COMBUSTIBLE,
+  TipoCombustible,
+  TipoMiembro,
+  VehiculoPerfil,
+  nuevoId,
+} from '../store';
 
 interface FilaOpts {
   onClick?: () => void;
@@ -18,9 +42,14 @@ export default function Ajustes({
   miembrosExtra,
   onNuevoMiembro,
   onQuitarMiembro,
+  fichasSalud,
+  onActualizarFichaSalud,
+  onAbrirSOS,
   vehiculosExtra,
+  vehiculosPerfiles,
   onNuevoVehiculo,
   onQuitarVehiculo,
+  onActualizarVehiculoPerfil,
   borrarTodo,
 }: {
   escaneos: number;
@@ -31,15 +60,32 @@ export default function Ajustes({
   miembrosExtra: string[];
   onNuevoMiembro: (nombre: string) => void;
   onQuitarMiembro: (nombre: string) => void;
+  fichasSalud: Record<string, FichaSalud>;
+  onActualizarFichaSalud: (nombreId: string, patch: Partial<FichaSalud>) => void;
+  onAbrirSOS: (miembro?: string) => void;
   vehiculosExtra: string[];
+  vehiculosPerfiles: Record<string, VehiculoPerfil>;
   onNuevoVehiculo: (nombre: string) => void;
   onQuitarVehiculo: (nombre: string) => void;
+  onActualizarVehiculoPerfil: (nombre: string, patch: Partial<VehiculoPerfil>) => void;
   borrarTodo: () => void;
 }) {
   const [aviso, setAviso] = useState<{ title: string; message: string } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [nuevoNombre, setNuevoNombre] = useState('');
+  const [nuevoTipo, setNuevoTipo] = useState<TipoMiembro>('persona');
+
   const [nuevoVehiculoNombre, setNuevoVehiculoNombre] = useState('');
+  const [nuevaMatricula, setNuevaMatricula] = useState('');
+  const [nuevoCombustible, setNuevoCombustible] = useState<TipoCombustible>('Gasolina');
+  const [nuevoKm, setNuevoKm] = useState('');
+  const [vehiculoAbierto, setVehiculoAbierto] = useState<string | null>(null);
+
+  const [fichaAbierta, setFichaAbierta] = useState<string | null>(null);
+  const [camMiembro, setCamMiembro] = useState<string | null>(null);
+  const [docMiembroPendiente, setDocMiembroPendiente] = useState<string | null>(null);
+  const [docActivo, setDocActivo] = useState<DocMeta | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
 
   const pronto = (t: string) => () =>
     setAviso({ title: t, message: `${t}: disponible próximamente.` });
@@ -63,7 +109,9 @@ export default function Ajustes({
       escaneos,
       categoriasExtra: extras,
       personas: miembrosExtra,
+      fichasSalud,
       vehiculos: vehiculosExtra,
+      vehiculosPerfiles,
       registros,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -78,7 +126,7 @@ export default function Ajustes({
     setAviso({
       title: 'Datos exportados',
       message:
-        'Se ha descargado un archivo JSON con tus registros, personas, vehículos y categorías.',
+        'Se ha descargado un archivo JSON con tus registros, fichas de salud, vehículos y categorías.',
     });
   };
 
@@ -87,6 +135,8 @@ export default function Ajustes({
     if (!n) return;
     const existeEnBase = MIEMBROS.some((x) => x.toLowerCase() === n.toLowerCase());
     if (!existeEnBase) onNuevoMiembro(n);
+    onActualizarFichaSalud(n, { tipo: nuevoTipo });
+    setFichaAbierta(n);
     setNuevoNombre('');
   };
 
@@ -94,8 +144,55 @@ export default function Ajustes({
     const n = nuevoVehiculoNombre.trim();
     if (!n) return;
     onNuevoVehiculo(n);
+    const kmNum = parseInt(nuevoKm.replace(/[^\d]/g, ''), 10);
+    onActualizarVehiculoPerfil(n, {
+      matricula: nuevaMatricula.trim() || undefined,
+      combustible: nuevoCombustible,
+      kilometraje: !Number.isNaN(kmNum) && kmNum >= 0 ? kmNum : undefined,
+    });
+    setVehiculoAbierto(n);
     setNuevoVehiculoNombre('');
+    setNuevaMatricula('');
+    setNuevoKm('');
   };
+
+  const adjuntarDocMedicacion = async (nombreId: string, file: File | undefined) => {
+    if (!file) return;
+    const esImg = file.type.startsWith('image/');
+    try {
+      const meta = await guardarDoc({
+        id: nuevoId(),
+        nombre: esImg
+          ? (file.name || 'receta').replace(/\.\w+$/, '') + '.jpg'
+          : file.name || 'receta.pdf',
+        tipo: esImg ? 'image/jpeg' : file.type || 'application/pdf',
+        blob: esImg ? await reducirImagen(file) : file,
+      });
+      const actualDocs = fichasSalud[nombreId]?.docs || [];
+      onActualizarFichaSalud(nombreId, { docs: [...actualDocs, meta] });
+    } catch {
+      setAviso({
+        title: 'Error',
+        message: 'No se pudo guardar la foto de la receta o medicación.',
+      });
+    }
+  };
+
+  const quitarDocMedicacion = (nombreId: string, doc: DocMeta) => {
+    void borrarDoc(doc);
+    const actualDocs = fichasSalud[nombreId]?.docs || [];
+    onActualizarFichaSalud(nombreId, {
+      docs: actualDocs.filter((x) => x.id !== doc.id),
+    });
+  };
+
+  const todosMiembros = Array.from(
+    new Set([...MIEMBROS.filter((m) => m !== 'Toda la familia'), ...miembrosExtra])
+  );
+
+  const todosVehiculos = Array.from(
+    new Set([...vehiculosExtra, ...Object.keys(vehiculosPerfiles)])
+  );
 
   const diasUsados = DIAS_PRUEBA - diasRestantes;
   const pct = Math.min(100, Math.round((diasUsados / DIAS_PRUEBA) * 100));
@@ -106,8 +203,10 @@ export default function Ajustes({
       <div className="susc">
         <div className="tx">
           {pruebaExpirada
-            ? `Prueba de ${DIAS_PRUEBA} días finalizada (cámara y nuevas facturas cerradas)`
-            : `Prueba gratuita: ${diasRestantes} ${diasRestantes === 1 ? 'día restante' : 'días restantes'} de ${DIAS_PRUEBA} (uso ilimitado · ${escaneos} escaneos)`}
+            ? `Prueba gratuita de ${DIAS_PRUEBA} días finalizada (cámara y nuevas facturas cerradas)`
+            : `Prueba gratuita: ${
+                diasRestantes === 1 ? 'te queda 1 día pendiente' : `te quedan ${diasRestantes} días pendientes`
+              } de ${DIAS_PRUEBA} de uso gratis (${escaneos} escaneos)`}
           <div className="prog">
             <i
               style={{
@@ -127,71 +226,586 @@ export default function Ajustes({
         <PWAInstallButton />
       </div>
 
-      <h2>Personas y familia</h2>
+      <h2>Personas y mascotas</h2>
       <p className="gris pequeno" style={{ margin: '0 0 10px' }}>
-        Añade los nombres que quieras (ej. Nieto Pascual, Abuelo Jorge, Amigo Fulano) para
-        asignarles gastos o citas.
+        Añade los nombres que quieras (ej. Nieto Pascual, Abuelo Jorge, Perro Toby) y completa su
+        ficha de salud y emergencia.
       </p>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+      <div className="seg peq" style={{ marginBottom: 8 }}>
+        <button
+          type="button"
+          className={nuevoTipo === 'persona' ? 'on' : ''}
+          onClick={() => setNuevoTipo('persona')}
+        >
+          Persona
+        </button>
+        <button
+          type="button"
+          className={nuevoTipo === 'mascota' ? 'on' : ''}
+          onClick={() => setNuevoTipo('mascota')}
+        >
+          Mascota
+        </button>
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
         <input
-          placeholder="Ej. Nieto Pascual, Abuelo Jorge"
+          placeholder={
+            nuevoTipo === 'mascota'
+              ? 'Ej. Perro Toby, Gato Luna'
+              : 'Ej. Nieto Pascual, Abuelo Jorge'
+          }
           value={nuevoNombre}
           onChange={(e) => setNuevoNombre(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') anadirPersona();
           }}
-          aria-label="Añadir persona"
+          aria-label="Añadir persona o mascota"
         />
         <button type="button" className="btn sec peq" onClick={anadirPersona}>
           Añadir
         </button>
       </div>
-      {miembrosExtra.length === 0 ? (
-        <p className="gris pequeno" style={{ margin: '0 0 12px' }}>
-          Predeterminados: {MIEMBROS.join(', ')}.
-        </p>
-      ) : (
-        miembrosExtra.map((m) => (
-          <div className="adj" key={m}>
-            <span>{m}</span>
-            <button type="button" onClick={() => onQuitarMiembro(m)}>
-              Quitar
-            </button>
-          </div>
-        ))
-      )}
 
-      <h2>Coches y motos</h2>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*,application/pdf"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (docMiembroPendiente) {
+            void adjuntarDocMedicacion(docMiembroPendiente, f);
+            setDocMiembroPendiente(null);
+          }
+        }}
+      />
+
+      {todosMiembros.map((m) => {
+        const esBase = MIEMBROS.includes(m);
+        const ficha: FichaSalud = fichasSalud[m] || {
+          nombreId: m,
+          tipo: m.toLowerCase() === 'mascota' ? 'mascota' : 'persona',
+        };
+        const abierto = fichaAbierta === m;
+        const esMascota = ficha.tipo === 'mascota';
+
+        return (
+          <div
+            key={m}
+            style={{
+              border: '1px solid var(--borde)',
+              borderRadius: 12,
+              padding: '10px 12px',
+              marginBottom: 10,
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+              }}
+            >
+              <div>
+                <b style={{ fontSize: 15 }}>{m}</b>
+                <span className="gris pequeno" style={{ marginLeft: 8 }}>
+                  ({esMascota ? 'Mascota' : 'Persona'})
+                </span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <button
+                  type="button"
+                  onClick={() => onAbrirSOS(m)}
+                  style={{
+                    background: 'none',
+                    border: 0,
+                    color: 'var(--rojo)',
+                    fontSize: 13,
+                    fontWeight: 700,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    padding: 0,
+                  }}
+                >
+                  <AlertTriangle size={14} />
+                  SOS
+                </button>
+                {!esBase && (
+                  <button
+                    type="button"
+                    onClick={() => onQuitarMiembro(m)}
+                    style={{
+                      background: 'none',
+                      border: 0,
+                      color: 'var(--rojo)',
+                      fontSize: 13,
+                      fontWeight: 600,
+                      padding: 0,
+                    }}
+                  >
+                    Quitar
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setFichaAbierta(abierto ? null : m)}
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginTop: 8,
+                padding: '8px 10px',
+                borderRadius: 8,
+                border: '1px solid var(--borde)',
+                background: '#f8faff',
+                color: 'var(--azul)',
+                fontWeight: 600,
+                fontSize: 14,
+              }}
+            >
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <HeartPulse size={16} />
+                Ficha de salud y emergencia
+              </span>
+              {abierto ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+            </button>
+
+            {abierto && (
+              <div style={{ marginTop: 12 }}>
+                <div className="seg peq" style={{ marginBottom: 12 }}>
+                  <button
+                    type="button"
+                    className={!esMascota ? 'on' : ''}
+                    onClick={() => onActualizarFichaSalud(m, { tipo: 'persona' })}
+                  >
+                    Persona
+                  </button>
+                  <button
+                    type="button"
+                    className={esMascota ? 'on' : ''}
+                    onClick={() => onActualizarFichaSalud(m, { tipo: 'mascota' })}
+                  >
+                    Mascota
+                  </button>
+                </div>
+
+                {esMascota ? (
+                  <>
+                    <label className="campo">
+                      <span>Número de microchip</span>
+                      <input
+                        value={ficha.microchip || ''}
+                        onChange={(e) =>
+                          onActualizarFichaSalud(m, { microchip: e.target.value })
+                        }
+                        placeholder="Ej. 941000012345678"
+                      />
+                    </label>
+                    <label className="campo">
+                      <span>Teléfono / WhatsApp veterinario o contacto</span>
+                      <input
+                        type="tel"
+                        value={ficha.telefonoEmergencia || ''}
+                        onChange={(e) =>
+                          onActualizarFichaSalud(m, { telefonoEmergencia: e.target.value })
+                        }
+                        placeholder="+34 600 000 000"
+                      />
+                    </label>
+                    <label className="campo">
+                      <span>Alergias</span>
+                      <input
+                        value={ficha.alergias || ''}
+                        onChange={(e) =>
+                          onActualizarFichaSalud(m, { alergias: e.target.value })
+                        }
+                        placeholder="Alimentos, medicamentos, picaduras…"
+                      />
+                    </label>
+                    <label className="campo">
+                      <span>Patologías</span>
+                      <input
+                        value={ficha.afecciones || ''}
+                        onChange={(e) =>
+                          onActualizarFichaSalud(m, { afecciones: e.target.value })
+                        }
+                        placeholder="Enfermedades crónicas o antecedentes"
+                      />
+                    </label>
+                    <label className="campo">
+                      <span>Medicación habitual</span>
+                      <input
+                        value={ficha.medicacion || ''}
+                        onChange={(e) =>
+                          onActualizarFichaSalud(m, { medicacion: e.target.value })
+                        }
+                        placeholder="Nombre, dosis y pauta"
+                      />
+                    </label>
+                  </>
+                ) : (
+                  <>
+                    <label className="campo">
+                      <span>Nombre completo</span>
+                      <input
+                        value={ficha.nombreCompleto || ''}
+                        onChange={(e) =>
+                          onActualizarFichaSalud(m, { nombreCompleto: e.target.value })
+                        }
+                        placeholder="Nombre y apellidos"
+                      />
+                    </label>
+                    <label className="campo">
+                      <span>DNI / NIE</span>
+                      <input
+                        value={ficha.dni || ''}
+                        onChange={(e) => onActualizarFichaSalud(m, { dni: e.target.value })}
+                        placeholder="12345678A"
+                      />
+                    </label>
+                    <label className="campo">
+                      <span>Número de Historia Clínica (NHC / Tarjeta Sanitaria)</span>
+                      <input
+                        value={ficha.nhc || ''}
+                        onChange={(e) => onActualizarFichaSalud(m, { nhc: e.target.value })}
+                        placeholder="Número de tarjeta sanitaria"
+                      />
+                    </label>
+                    <label className="campo">
+                      <span>Grupo sanguíneo</span>
+                      <select
+                        value={ficha.grupoSanguineo || ''}
+                        onChange={(e) =>
+                          onActualizarFichaSalud(m, { grupoSanguineo: e.target.value })
+                        }
+                      >
+                        <option value="">Sin especificar</option>
+                        {GRUPOS_SANGUINEOS.filter(Boolean).map((gs) => (
+                          <option key={gs} value={gs}>
+                            {gs}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="campo">
+                      <span>Dirección completa del domicilio</span>
+                      <input
+                        value={ficha.direccion || ''}
+                        onChange={(e) =>
+                          onActualizarFichaSalud(m, { direccion: e.target.value })
+                        }
+                        placeholder="Calle, número, piso, ciudad"
+                      />
+                    </label>
+                    <label className="campo">
+                      <span>Teléfono propio</span>
+                      <input
+                        type="tel"
+                        value={ficha.telefono || ''}
+                        onChange={(e) =>
+                          onActualizarFichaSalud(m, { telefono: e.target.value })
+                        }
+                        placeholder="+34 600 000 000"
+                      />
+                    </label>
+                    <label className="campo">
+                      <span>Teléfono / WhatsApp contacto de emergencia o médico</span>
+                      <input
+                        type="tel"
+                        value={ficha.telefonoEmergencia || ''}
+                        onChange={(e) =>
+                          onActualizarFichaSalud(m, { telefonoEmergencia: e.target.value })
+                        }
+                        placeholder="+34 600 000 000"
+                      />
+                    </label>
+                    <label className="campo">
+                      <span>Afecciones / Enfermedades crónicas</span>
+                      <input
+                        value={ficha.afecciones || ''}
+                        onChange={(e) =>
+                          onActualizarFichaSalud(m, { afecciones: e.target.value })
+                        }
+                        placeholder="Hipertensión, diabetes, asma…"
+                      />
+                    </label>
+                    <label className="campo">
+                      <span>Alergias / Intolerancias</span>
+                      <input
+                        value={ficha.alergias || ''}
+                        onChange={(e) =>
+                          onActualizarFichaSalud(m, { alergias: e.target.value })
+                        }
+                        placeholder="Penicilina, lactosa, frutos secos…"
+                      />
+                    </label>
+                    <label className="campo">
+                      <span>Medicación habitual</span>
+                      <input
+                        value={ficha.medicacion || ''}
+                        onChange={(e) =>
+                          onActualizarFichaSalud(m, { medicacion: e.target.value })
+                        }
+                        placeholder="Nombre del fármaco, dosis y horario"
+                      />
+                    </label>
+                  </>
+                )}
+
+                <div style={{ marginTop: 4 }}>
+                  <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+                    Foto de la caja o receta
+                  </div>
+                  {(ficha.docs || []).map((d) => (
+                    <div className="adj" key={d.id}>
+                      <span>
+                        {d.tipo.startsWith('image/') ? '📷' : '📄'} {d.nombre}
+                      </span>
+                      <span style={{ display: 'flex', gap: 12 }}>
+                        <button
+                          type="button"
+                          style={{ color: 'var(--azul)' }}
+                          onClick={() => setDocActivo(d)}
+                        >
+                          Abrir
+                        </button>
+                        <button type="button" onClick={() => quitarDocMedicacion(m, d)}>
+                          Quitar
+                        </button>
+                      </span>
+                    </div>
+                  ))}
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      type="button"
+                      className="btn sec peq"
+                      style={{ flex: 1 }}
+                      onClick={() => setCamMiembro(m)}
+                    >
+                      <Camera size={15} />
+                      Foto caja/receta
+                    </button>
+                    <button
+                      type="button"
+                      className="btn sec peq"
+                      style={{ flex: 1 }}
+                      onClick={() => {
+                        setDocMiembroPendiente(m);
+                        fileRef.current?.click();
+                      }}
+                    >
+                      <FileUp size={15} />
+                      Archivo / PDF
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })}
+
+      <h2>Vehículos (coches y motos)</h2>
       <p className="gris pequeno" style={{ margin: '0 0 10px' }}>
-        Registra cada coche o moto que tengas (ej. Coche Seat Ibiza, Moto Vespa, Coche familiar).
+        Da de alta cada vehículo con su matrícula, combustible y kilometraje actual.
       </p>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
-        <input
-          placeholder="Ej. Coche Seat Ibiza, Moto Vespa"
-          value={nuevoVehiculoNombre}
-          onChange={(e) => setNuevoVehiculoNombre(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') anadirVehiculo();
-          }}
-          aria-label="Añadir coche o moto"
-        />
-        <button type="button" className="btn sec peq" onClick={anadirVehiculo}>
-          Añadir
+      <div
+        style={{
+          border: '1px solid var(--borde)',
+          borderRadius: 12,
+          padding: 12,
+          marginBottom: 12,
+          background: '#f8faff',
+        }}
+      >
+        <label className="campo">
+          <span>Nombre / Modelo del vehículo</span>
+          <input
+            placeholder="Ej. Coche Seat Ibiza, Moto Vespa"
+            value={nuevoVehiculoNombre}
+            onChange={(e) => setNuevoVehiculoNombre(e.target.value)}
+          />
+        </label>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <label className="campo" style={{ flex: 1 }}>
+            <span>Matrícula</span>
+            <input
+              placeholder="Ej. 1234 ABC"
+              value={nuevaMatricula}
+              onChange={(e) => setNuevaMatricula(e.target.value.toUpperCase())}
+            />
+          </label>
+          <label className="campo" style={{ flex: 1 }}>
+            <span>Combustible</span>
+            <select
+              value={nuevoCombustible}
+              onChange={(e) => setNuevoCombustible(e.target.value as TipoCombustible)}
+            >
+              {TIPOS_COMBUSTIBLE.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <label className="campo" style={{ marginBottom: 10 }}>
+          <span>Kilometraje actual</span>
+          <input
+            inputMode="numeric"
+            placeholder="Ej. 85000"
+            value={nuevoKm}
+            onChange={(e) => setNuevoKm(e.target.value)}
+          />
+        </label>
+        <button
+          type="button"
+          className="btn sec"
+          style={{ marginTop: 0 }}
+          onClick={anadirVehiculo}
+        >
+          Añadir vehículo
         </button>
       </div>
-      {vehiculosExtra.length === 0 ? (
+
+      {todosVehiculos.length === 0 ? (
         <p className="gris pequeno" style={{ margin: '0 0 12px' }}>
-          Aún no has añadido coches ni motos propios.
+          Aún no has dado de alta ningún vehículo.
         </p>
       ) : (
-        vehiculosExtra.map((v) => (
-          <div className="adj" key={v}>
-            <span>{v}</span>
-            <button type="button" onClick={() => onQuitarVehiculo(v)}>
-              Quitar
-            </button>
-          </div>
-        ))
+        todosVehiculos.map((v) => {
+          const perfil: VehiculoPerfil = vehiculosPerfiles[v] || { nombre: v };
+          const abierto = vehiculoAbierto === v;
+          return (
+            <div
+              key={v}
+              style={{
+                border: '1px solid var(--borde)',
+                borderRadius: 12,
+                padding: '10px 12px',
+                marginBottom: 10,
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                }}
+              >
+                <div>
+                  <b style={{ fontSize: 15 }}>{v}</b>
+                  <div className="gris pequeno">
+                    {[
+                      perfil.matricula,
+                      perfil.combustible,
+                      perfil.kilometraje !== undefined
+                        ? `${perfil.kilometraje.toLocaleString('es-ES')} km`
+                        : undefined,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || 'Sin matrícula ni km'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onQuitarVehiculo(v)}
+                  style={{
+                    background: 'none',
+                    border: 0,
+                    color: 'var(--rojo)',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    padding: 0,
+                  }}
+                >
+                  Quitar
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setVehiculoAbierto(abierto ? null : v)}
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginTop: 8,
+                  padding: '8px 10px',
+                  borderRadius: 8,
+                  border: '1px solid var(--borde)',
+                  background: '#f8faff',
+                  color: 'var(--azul)',
+                  fontWeight: 600,
+                  fontSize: 14,
+                }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <Car size={16} />
+                  Ficha del vehículo
+                </span>
+                {abierto ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+              </button>
+
+              {abierto && (
+                <div style={{ marginTop: 12 }}>
+                  <label className="campo">
+                    <span>Matrícula</span>
+                    <input
+                      value={perfil.matricula || ''}
+                      onChange={(e) =>
+                        onActualizarVehiculoPerfil(v, {
+                          matricula: e.target.value.toUpperCase(),
+                        })
+                      }
+                      placeholder="1234 ABC"
+                    />
+                  </label>
+                  <label className="campo">
+                    <span>Tipo de combustible</span>
+                    <select
+                      value={perfil.combustible || 'Gasolina'}
+                      onChange={(e) =>
+                        onActualizarVehiculoPerfil(v, {
+                          combustible: e.target.value as TipoCombustible,
+                        })
+                      }
+                    >
+                      {TIPOS_COMBUSTIBLE.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="campo" style={{ marginBottom: 0 }}>
+                    <span>Kilometraje actual</span>
+                    <input
+                      inputMode="numeric"
+                      value={perfil.kilometraje !== undefined ? String(perfil.kilometraje) : ''}
+                      onChange={(e) => {
+                        const val = parseInt(e.target.value.replace(/[^\d]/g, ''), 10);
+                        onActualizarVehiculoPerfil(v, {
+                          kilometraje: !Number.isNaN(val) ? val : undefined,
+                        });
+                      }}
+                      placeholder="85000"
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
+          );
+        })
       )}
 
       <h2>Seguridad</h2>
@@ -207,7 +821,7 @@ export default function Ajustes({
           setAviso({
             title: 'Política de privacidad',
             message:
-              'Tus registros y documentos escaneados se guardan únicamente de forma local en tu dispositivo (localStorage e IndexedDB). No enviamos tus facturas ni tus datos personales a servidores externos.',
+              'Tus registros, fichas médicas, vehículos y documentos escaneados se guardan únicamente de forma local en tu dispositivo (localStorage e IndexedDB). No enviamos tus datos a servidores externos.',
           }),
       })}
       {fila('Eliminar mi cuenta y mis datos', '›', {
@@ -215,6 +829,19 @@ export default function Ajustes({
         color: 'var(--rojo)',
         colorDer: 'var(--rojo)',
       })}
+
+      <CameraModal
+        open={!!camMiembro}
+        title="Fotografiar caja o receta"
+        onCapture={(file) => {
+          const target = camMiembro;
+          setCamMiembro(null);
+          if (target) void adjuntarDocMedicacion(target, file);
+        }}
+        onClose={() => setCamMiembro(null)}
+      />
+
+      <DocViewerModal doc={docActivo} onClose={() => setDocActivo(null)} />
 
       <DialogModal
         open={!!aviso}
@@ -226,7 +853,7 @@ export default function Ajustes({
       <DialogModal
         open={confirmReset}
         title="Eliminar datos"
-        message="Se borrarán todos tus registros y documentos guardados en este dispositivo. ¿Continuar?"
+        message="Se borrarán todos tus registros, fichas médicas, vehículos y documentos guardados en este dispositivo. ¿Continuar?"
         confirmLabel="Eliminar todo"
         cancelLabel="Cancelar"
         danger

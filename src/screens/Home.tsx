@@ -1,34 +1,53 @@
+import { AlertTriangle } from 'lucide-react';
 import { Resumen, Tile } from '../components';
 import { PWAInstallButton } from '../pwa/PWAComponents';
 import { usePWAInstall } from '../pwa/usePWAInstall';
-import { Registro, eur, hoy, suma } from '../store';
+import { Registro, esRegistroCompletado, eur, hoy, suma } from '../store';
 
 export default function Home({
   registros,
   abrir,
+  abrirSOS,
   diasRestantes,
   pruebaExpirada,
 }: {
   registros: Registro[];
   abrir: (id: string) => void;
+  abrirSOS: () => void;
   diasRestantes: number;
   pruebaExpirada: boolean;
 }) {
   const { isInstallable, isInstalled } = usePWAInstall();
   const h = hoy();
   const pendientes = registros
-    .filter((r) => !r.pagado && (r.fechaFin || r.fecha) >= h)
+    .filter((r) => !esRegistroCompletado(r, h))
     .sort((a, b) => a.fecha.localeCompare(b.fecha));
   const total = suma(pendientes);
 
   return (
     <>
-      <h1 className="grande">Vexa</h1>
-      <p className="gris" style={{ margin: '2px 0 18px', fontSize: 14 }}>
-        {pruebaExpirada
-          ? 'Prueba de 15 días finalizada · Cámara y nuevas facturas cerradas'
-          : `Prueba gratuita: ${diasRestantes} ${diasRestantes === 1 ? 'día restante' : 'días restantes'} sin límite`}
-      </p>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+        <div>
+          <h1 className="grande">Vexa</h1>
+          <p className="gris" style={{ margin: '2px 0 18px', fontSize: 14 }}>
+            {pruebaExpirada
+              ? 'Prueba gratuita de 15 días finalizada · Cámara y nuevas facturas cerradas'
+              : `Prueba gratuita: ${
+                  diasRestantes === 1 ? 'te queda 1 día pendiente' : `te quedan ${diasRestantes} días pendientes`
+                } de uso gratis`}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={abrirSOS}
+          className="btn rojo peq"
+          style={{ marginBottom: 14 }}
+          aria-label="Abrir alerta SOS y ficha de emergencia"
+        >
+          <AlertTriangle size={16} />
+          SOS
+        </button>
+      </div>
       <Resumen titulo="Pendiente hasta fin de año" valor={eur(total)} />
       {!isInstalled && isInstallable && (
         <div style={{ marginTop: 12 }}>

@@ -1,7 +1,20 @@
 import { useEffect, useState } from 'react';
-import { EJEMPLOS, Registro, cargar, estadoPrueba, guardar } from './store';
+import { BellRing, CheckCircle2, X } from 'lucide-react';
+import {
+  EJEMPLOS,
+  FichaSalud,
+  Registro,
+  VehiculoPerfil,
+  cargar,
+  estadoPrueba,
+  eur,
+  fechaTxt,
+  guardar,
+} from './store';
+import { descargarAlarmaICS, etiquetaAlarmaMovil } from './ics';
 import { borrarDoc, borrarTodosLosDocs } from './archivos';
 import { OfflineIndicator } from './pwa/PWAComponents';
+import { SOSModal } from './components/SOSModal';
 import Login from './screens/Login';
 import Home from './screens/Home';
 import Calendario from './screens/Calendario';
@@ -28,9 +41,16 @@ export default function App() {
   const [extras, setExtras] = useState<string[]>([]);
   const [miembrosExtra, setMiembrosExtra] = useState<string[]>([]);
   const [vehiculosExtra, setVehiculosExtra] = useState<string[]>([]);
+  const [vehiculosPerfiles, setVehiculosPerfiles] = useState<Record<string, VehiculoPerfil>>({});
+  const [fichasSalud, setFichasSalud] = useState<Record<string, FichaSalud>>({});
   const [entrado, setEntrado] = useState(false);
   const [tab, setTab] = useState<TabId>('inicio');
   const [pantalla, setPantalla] = useState<PantallaState>(null);
+  const [sosOpen, setSosOpen] = useState(false);
+  const [sosMiembro, setSosMiembro] = useState<string | null>(null);
+  const [ahoraMs, setAhoraMs] = useState<number>(() => Date.now());
+  const [recienGuardados, setRecienGuardados] = useState<Registro[] | null>(null);
+  const [alarmaGuardadaIds, setAlarmaGuardadaIds] = useState<string[]>([]);
 
   // Carga inicial desde el almacenamiento local del dispositivo
   useEffect(() => {
@@ -43,6 +63,8 @@ export default function App() {
       setExtras(await cargar<string[]>('categorias', []));
       setMiembrosExtra(await cargar<string[]>('miembros', []));
       setVehiculosExtra(await cargar<string[]>('vehiculos', []));
+      setVehiculosPerfiles(await cargar<Record<string, VehiculoPerfil>>('vehiculosPerfiles', {}));
+      setFichasSalud(await cargar<Record<string, FichaSalud>>('fichasSalud', {}));
       setListo(true);
     })();
   }, []);
@@ -69,16 +91,52 @@ export default function App() {
   useEffect(() => {
     if (listo) void guardar('vehiculos', vehiculosExtra);
   }, [vehiculosExtra, listo]);
+  useEffect(() => {
+    if (listo) void guardar('vehiculosPerfiles', vehiculosPerfiles);
+  }, [vehiculosPerfiles, listo]);
+  useEffect(() => {
+    if (listo) void guardar('fichasSalud', fichasSalud);
+  }, [fichasSalud, listo]);
 
-  const { diasRestantes, expirada: pruebaExpirada } = estadoPrueba(inicioPrueba);
+  useEffect(() => {
+    const actualizarHora = () => setAhoraMs(Date.now());
+    const alCambiarVisibilidad = () => {
+      if (document.visibilityState === 'visible') actualizarHora();
+    };
+    const timer = window.setInterval(actualizarHora, 60 * 1000);
+    window.addEventListener('focus', actualizarHora);
+    document.addEventListener('visibilitychange', alCambiarVisibilidad);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', actualizarHora);
+      document.removeEventListener('visibilitychange', alCambiarVisibilidad);
+    };
+  }, []);
+
+  const { diasRestantes, expirada: pruebaExpirada } = estadoPrueba(inicioPrueba, ahoraMs);
 
   const abrir = (id: string) => setPantalla({ tipo: 'ficha', id });
   const nuevo = () => setPantalla({ tipo: 'nuevo' });
   const cerrar = () => setPantalla(null);
+  const abrirSOS = (miembro?: string) => {
+    setSosMiembro(miembro || null);
+    setSosOpen(true);
+  };
 
   const marcarPagado = (id: string) => {
-    setRegistros((r) => r.map((x) => (x.id === id ? { ...x, pagado: true } : x)));
+    setRegistros((r) =>
+      r.map((x) => (x.id === id ? { ...x, pagado: true, pendienteManual: false } : x))
+    );
     cerrar();
+  };
+
+  const marcarPendiente = (id: string, cerrarDespues = false) => {
+    setRegistros((r) =>
+      r.map((x) =>
+        x.id === id ? { ...x, pagado: false, pendienteManual: x.esCita ? true : false } : x
+      )
+    );
+    if (cerrarDespues) cerrar();
   };
 
   const actualizar = (id: string, patch: Partial<Registro>) =>
@@ -94,6 +152,15 @@ export default function App() {
   const anadir = (nuevos: Registro[]) => {
     setRegistros((r) => [...r, ...nuevos]);
     cerrar();
+    if (nuevos.length > 0) {
+      const principales: Registro[] = [nuevos[0]];
+      const ultimo = nuevos[nuevos.length - 1];
+      if (ultimo && ultimo.id !== nuevos[0].id && ultimo.concepto !== nuevos[0].concepto) {
+        principales.push(ultimo);
+      }
+      setAlarmaGuardadaIds([]);
+      setRecienGuardados(principales);
+    }
   };
 
   const nuevaCategoria = (n: string) =>
@@ -102,21 +169,61 @@ export default function App() {
   const nuevoMiembro = (n: string) =>
     setMiembrosExtra((m) => (m.some((x) => x.toLowerCase() === n.toLowerCase()) ? m : [...m, n]));
 
-  const quitarMiembro = (n: string) =>
+  const quitarMiembro = (n: string) => {
     setMiembrosExtra((m) => m.filter((x) => x !== n));
+    const ficha = fichasSalud[n];
+    if (ficha?.docs) ficha.docs.forEach((d) => void borrarDoc(d));
+    setFichasSalud((prev) => {
+      const next = { ...prev };
+      delete next[n];
+      return next;
+    });
+  };
+
+  const actualizarFichaSalud = (nombreId: string, patch: Partial<FichaSalud>) => {
+    setFichasSalud((prev) => {
+      const actual: FichaSalud = prev[nombreId] || {
+        nombreId,
+        tipo: nombreId.toLowerCase() === 'mascota' ? 'mascota' : 'persona',
+      };
+      return {
+        ...prev,
+        [nombreId]: { ...actual, ...patch, nombreId },
+      };
+    });
+  };
 
   const nuevoVehiculo = (n: string) =>
     setVehiculosExtra((v) => (v.some((x) => x.toLowerCase() === n.toLowerCase()) ? v : [...v, n]));
 
-  const quitarVehiculo = (n: string) =>
+  const quitarVehiculo = (n: string) => {
     setVehiculosExtra((v) => v.filter((x) => x !== n));
+    setVehiculosPerfiles((prev) => {
+      const next = { ...prev };
+      delete next[n];
+      return next;
+    });
+  };
+
+  const actualizarVehiculoPerfil = (nombre: string, patch: Partial<VehiculoPerfil>) => {
+    setVehiculosPerfiles((prev) => {
+      const actual: VehiculoPerfil = prev[nombre] || { nombre };
+      return {
+        ...prev,
+        [nombre]: { ...actual, ...patch, nombre },
+      };
+    });
+  };
 
   const borrarTodo = () => {
     registros.forEach((r) => (r.docs || []).forEach((d) => void borrarDoc(d)));
+    Object.values(fichasSalud).forEach((f) => (f.docs || []).forEach((d) => void borrarDoc(d)));
     void borrarTodosLosDocs();
     setExtras([]);
     setMiembrosExtra([]);
     setVehiculosExtra([]);
+    setVehiculosPerfiles({});
+    setFichasSalud({});
     setRegistros([]);
     setEscaneos(0);
     setInicioPrueba(Date.now());
@@ -150,7 +257,9 @@ export default function App() {
           miembrosExtra={miembrosExtra}
           onNuevoMiembro={nuevoMiembro}
           vehiculosExtra={vehiculosExtra}
+          vehiculosPerfiles={vehiculosPerfiles}
           onNuevoVehiculo={nuevoVehiculo}
+          onActualizarVehiculoPerfil={actualizarVehiculoPerfil}
           usarEscaneo={() => setEscaneos((e) => e + 1)}
           pruebaExpirada={pruebaExpirada}
           diasRestantes={diasRestantes}
@@ -176,6 +285,7 @@ export default function App() {
             pruebaExpirada={pruebaExpirada}
             onVolver={cerrar}
             onPagar={marcarPagado}
+            onReabrir={(id) => marcarPendiente(id, true)}
             onEliminar={eliminar}
             onActualizar={actualizar}
           />
@@ -186,19 +296,32 @@ export default function App() {
 
   return (
     <>
-      <OfflineIndicator />
+      <div className="no-print">
+        <OfflineIndicator />
+      </div>
       <div className="app">
         {tab === 'inicio' && (
           <Home
             registros={registros}
             abrir={abrir}
+            abrirSOS={() => abrirSOS()}
             diasRestantes={diasRestantes}
             pruebaExpirada={pruebaExpirada}
           />
         )}
         {tab === 'calendario' && <Calendario registros={registros} abrir={abrir} />}
         {tab === 'registros' && (
-          <Registros registros={registros} abrir={abrir} nuevo={nuevo} extras={extras} />
+          <Registros
+            registros={registros}
+            abrir={abrir}
+            nuevo={nuevo}
+            onReabrir={(id) => marcarPendiente(id, false)}
+            extras={extras}
+            miembrosExtra={miembrosExtra}
+            fichasSalud={fichasSalud}
+            vehiculosExtra={vehiculosExtra}
+            vehiculosPerfiles={vehiculosPerfiles}
+          />
         )}
         {tab === 'ajustes' && (
           <Ajustes
@@ -210,19 +333,24 @@ export default function App() {
             miembrosExtra={miembrosExtra}
             onNuevoMiembro={nuevoMiembro}
             onQuitarMiembro={quitarMiembro}
+            fichasSalud={fichasSalud}
+            onActualizarFichaSalud={actualizarFichaSalud}
+            onAbrirSOS={abrirSOS}
             vehiculosExtra={vehiculosExtra}
+            vehiculosPerfiles={vehiculosPerfiles}
             onNuevoVehiculo={nuevoVehiculo}
             onQuitarVehiculo={quitarVehiculo}
+            onActualizarVehiculoPerfil={actualizarVehiculoPerfil}
             borrarTodo={borrarTodo}
           />
         )}
       </div>
       {tab === 'inicio' && (
-        <button type="button" className="fab" aria-label="Nuevo registro" onClick={nuevo}>
+        <button type="button" className="fab no-print" aria-label="Nuevo registro" onClick={nuevo}>
           +
         </button>
       )}
-      <nav className="nav">
+      <nav className="nav no-print">
         <div className="nav-in">
           {TABS.map(([id, t]) => (
             <button
@@ -236,6 +364,96 @@ export default function App() {
           ))}
         </div>
       </nav>
+
+      <SOSModal
+        open={sosOpen}
+        miembrosExtra={miembrosExtra}
+        fichasSalud={fichasSalud}
+        initialMiembro={sosMiembro}
+        onClose={() => setSosOpen(false)}
+      />
+
+      {recienGuardados && recienGuardados.length > 0 && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 no-print"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Registro guardado"
+        >
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2 text-[#0066ff]">
+                <CheckCircle2 size={22} />
+                <h2 style={{ margin: 0, fontSize: 18 }}>Registro guardado</h2>
+              </div>
+              <button
+                type="button"
+                aria-label="Cerrar"
+                onClick={() => setRecienGuardados(null)}
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f1f2f5] text-[#333333]"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="mt-3 flex flex-col gap-3">
+              {recienGuardados.map((reg) => {
+                const yaDescargado = alarmaGuardadaIds.includes(reg.id);
+                return (
+                  <div
+                    key={reg.id}
+                    className="rounded-xl border border-[#e1e4ea] p-3"
+                  >
+                    <div className="font-semibold text-[#333333]">{reg.concepto}</div>
+                    <div className="mt-0.5 text-xs text-[#666666]">
+                      {fechaTxt(reg.fecha)}
+                      {reg.hora ? ` · ${reg.hora}` : ''}
+                      {!reg.esCita ? ` · ${eur(reg.importe)}` : ''}
+                    </div>
+                    <button
+                      type="button"
+                      className="btn"
+                      style={{
+                        marginTop: 10,
+                        height: 'auto',
+                        minHeight: 46,
+                        padding: '10px 12px',
+                        fontSize: 14,
+                        lineHeight: 1.3,
+                        textAlign: 'center',
+                      }}
+                      onClick={() => {
+                        descargarAlarmaICS(reg);
+                        setAlarmaGuardadaIds((prev) =>
+                          prev.includes(reg.id) ? prev : [...prev, reg.id]
+                        );
+                      }}
+                    >
+                      <BellRing size={17} style={{ flexShrink: 0 }} />
+                      <span>{etiquetaAlarmaMovil(reg)}</span>
+                    </button>
+                    {yaDescargado && (
+                      <p className="mt-2 text-xs font-semibold text-[#0050cc]">
+                        Archivo .ics descargado con avisos 1 día antes y 1 hora antes. Ábrelo para
+                        guardarlo en el Calendario de tu móvil.
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              className="btn sec"
+              style={{ marginTop: 12 }}
+              onClick={() => setRecienGuardados(null)}
+            >
+              Continuar
+            </button>
+          </div>
+        </div>
+      )}
     </>
   );
 }

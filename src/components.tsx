@@ -1,5 +1,5 @@
 import React from 'react';
-import { Registro, eur, rangoTxt } from './store';
+import { Registro, esRegistroCompletado, eur, rangoTxt } from './store';
 
 interface SegmentOption<T> {
   v: T;
@@ -34,22 +34,30 @@ export function Segmentado<T>({
 }
 
 export function Tile({ g, onClick }: { g: Registro; onClick: (id: string) => void }) {
+  const completado = esRegistroCompletado(g);
   return (
     <button type="button" className="tile" onClick={() => onClick(g.id)}>
       <div>
         <div className="t1">{g.concepto}</div>
         <div className="t2">
           {g.categoria}
-          {g.vehiculo ? ` · ${g.vehiculo}` : ''} · {rangoTxt(g)}
+          {g.tipoSalud ? ` · ${g.tipoSalud}` : ''}
+          {g.vehiculo ? ` · ${g.vehiculo}` : ''}
+          {g.miembro && g.miembro !== 'Toda la familia' ? ` · ${g.miembro}` : ''}
+          {g.kmIntervencion ? ` · ${g.kmIntervencion.toLocaleString('es-ES')} km` : ''} ·{' '}
+          {rangoTxt(g)}
+          {g.docs && g.docs.length > 0 ? ` · 📎 ${g.docs.length}` : ''}
         </div>
       </div>
       <div className="der">
         <div className="t1">{g.esCita ? g.hora || '' : eur(g.importe)}</div>
         {g.esCita ? (
-          <span className="chip azulc">Cita</span>
+          <span className={'chip ' + (completado ? 'gris' : 'azulc')}>
+            {completado ? 'Realizada' : g.tipoSalud || 'Cita'}
+          </span>
         ) : (
-          <span className={'chip ' + (g.pagado ? 'gris' : 'azulc')}>
-            {g.pagado ? 'Pagado' : 'Pendiente'}
+          <span className={'chip ' + (completado ? 'pagado' : 'pendiente')}>
+            {completado ? 'Pagado' : 'Pendiente'}
           </span>
         )}
       </div>

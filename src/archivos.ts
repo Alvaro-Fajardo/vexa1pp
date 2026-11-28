@@ -199,7 +199,7 @@ const PISTAS: [RegExp, string][] = [
   [/luz|electric|endesa|iberdrola|naturgy/i, 'Hogar'],
   [/agua|gas\b|basura/i, 'Hogar'],
   [/seguro|póliza|poliza/i, 'Seguros'],
-  [/taller|itv|neumátic|neumatic|gasolin/i, 'Vehículos'],
+  [/taller|itv|neumátic|neumatic|gasolin|aceite|filtro|frenos|bater[ií]a|correa|buj[ií]a|chapa|pintura|revisi[oó]n/i, 'Vehículos'],
   [/colegio|escuela|matr[ií]cula/i, 'Colegio'],
   [/veterinari|mascota/i, 'Mascotas'],
   [/gimnasio|club|cine|teatro/i, 'Ocio'],
@@ -210,9 +210,11 @@ export interface DatosExtraidos {
   fecha: string | null;
   concepto: string;
   categoria: string | null;
+  taller: string;
+  km: number | null;
 }
 
-// Busca importe, fecha, concepto y categoría en el texto leído.
+// Busca importe, fecha, concepto, categoría, taller y kilómetros en el texto leído.
 export function extraerDatos(texto: string): DatosExtraidos {
   const lineas = texto
     .split('\n')
@@ -261,5 +263,17 @@ export function extraerDatos(texto: string): DatosExtraidos {
   const concepto = titulo ? titulo.slice(0, 40) : '';
   const pista = PISTAS.find(([re]) => re.test(texto));
 
-  return { importe, fecha, concepto, categoria: pista ? pista[1] : null };
+  const lineaTaller = lineas.find((l) =>
+    /taller|autos|motor|mec[aá]nic|neum[aá]tic|itv|norauto|midas|feu\s*vert|carglass|concesionario/i.test(l)
+  );
+  const taller = (lineaTaller || '').slice(0, 40);
+
+  let km: number | null = null;
+  const kmMatch = texto.match(/\b(\d{1,3}(?:[.\s]\d{3})|\d{4,6})\s*(?:km|kms|kil[oó]metros)\b/i);
+  if (kmMatch) {
+    const parsedKm = parseInt(kmMatch[1].replace(/[.\s]/g, ''), 10);
+    if (!Number.isNaN(parsedKm) && parsedKm > 0) km = parsedKm;
+  }
+
+  return { importe, fecha, concepto, categoria: pista ? pista[1] : null, taller, km };
 }

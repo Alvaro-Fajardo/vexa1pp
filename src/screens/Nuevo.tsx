@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Camera, FileUp, Lock } from 'lucide-react';
+import { Camera, FileUp, Lock, Wrench } from 'lucide-react';
 import { Campo, Lista, Segmentado } from '../components';
 import { CameraModal } from '../components/CameraModal';
 import SelectorFechas from '../SelectorFechas';
@@ -9,9 +9,13 @@ import {
   CATS_CITA,
   CATS_GASTO,
   DocMeta,
+  INTERVENCIONES_TALLER,
   MIEMBROS,
   REPETICIONES,
   Registro,
+  TIPOS_EVENTO_SALUD,
+  TipoEventoSalud,
+  VehiculoPerfil,
   hoy,
   nuevoId,
   sumarMeses,
@@ -21,6 +25,8 @@ const NUEVA = '➕ Nueva categoría…';
 const OTRO_MIEMBRO = '➕ Escribir nombre…';
 const SIN_VEHICULO = 'Sin vehículo específico';
 const OTRO_VEHICULO = '➕ Añadir coche o moto…';
+const SIN_TIPO_SALUD = 'General / Sin etiqueta';
+const SIN_INTERVENCION = 'Sin especificar';
 
 interface PendienteDoc {
   id: string;
@@ -35,7 +41,9 @@ export default function Nuevo({
   miembrosExtra,
   onNuevoMiembro,
   vehiculosExtra,
+  vehiculosPerfiles,
   onNuevoVehiculo,
+  onActualizarVehiculoPerfil,
   usarEscaneo,
   pruebaExpirada,
   diasRestantes,
@@ -47,7 +55,9 @@ export default function Nuevo({
   miembrosExtra: string[];
   onNuevoMiembro: (n: string) => void;
   vehiculosExtra: string[];
+  vehiculosPerfiles: Record<string, VehiculoPerfil>;
   onNuevoVehiculo: (n: string) => void;
+  onActualizarVehiculoPerfil: (nombre: string, patch: Partial<VehiculoPerfil>) => void;
   usarEscaneo: () => void;
   pruebaExpirada: boolean;
   diasRestantes: number;
@@ -63,6 +73,8 @@ export default function Nuevo({
   const [dias, setDias] = useState<string[]>([hoy()]);
   const [hora, setHora] = useState('10:00');
   const [nota, setNota] = useState('');
+  const [tipoSalud, setTipoSalud] = useState<string>(SIN_TIPO_SALUD);
+  const [observacionesSalud, setObservacionesSalud] = useState('');
   const [rep, setRep] = useState('No se repite');
   const [miembro, setMiembro] = useState('Toda la familia');
   const [creandoMiembro, setCreandoMiembro] = useState(false);
@@ -70,6 +82,14 @@ export default function Nuevo({
   const [vehiculo, setVehiculo] = useState(SIN_VEHICULO);
   const [creandoVehiculo, setCreandoVehiculo] = useState(false);
   const [nombreVehiculo, setNombreVehiculo] = useState('');
+
+  // Campos de taller y mantenimiento
+  const [kmIntervencion, setKmIntervencion] = useState('');
+  const [tipoIntervencion, setTipoIntervencion] = useState<string>(SIN_INTERVENCION);
+  const [taller, setTaller] = useState('');
+  const [proximaFecha, setProximaFecha] = useState('');
+  const [proximosKm, setProximosKm] = useState('');
+
   const [pend, setPend] = useState<PendienteDoc[]>([]);
   const [ocr, setOcr] = useState<{ pct: number } | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -84,8 +104,19 @@ export default function Nuevo({
   const miembrosBase = [...MIEMBROS, ...miembrosExtra.filter((x) => !MIEMBROS.includes(x))];
   const opcionesMiembro = [...miembrosBase, OTRO_MIEMBRO];
 
-  const vehiculosBase = [...vehiculosExtra];
+  const vehiculosBase = Array.from(
+    new Set([...vehiculosExtra, ...Object.keys(vehiculosPerfiles)])
+  );
   const opcionesVehiculo = [SIN_VEHICULO, ...vehiculosBase, OTRO_VEHICULO];
+
+  const opcionesSalud = [SIN_TIPO_SALUD, ...TIPOS_EVENTO_SALUD];
+  const opcionesIntervencion = [SIN_INTERVENCION, ...INTERVENCIONES_TALLER];
+
+  const categoriaRequiereVehiculo = (nombreCategoria: string) =>
+    /veh[ií]cul|coche|moto|taller|itv/i.test(nombreCategoria.trim());
+
+  const requiereVehiculo = categoriaRequiereVehiculo(creando ? nombreCat : cat);
+  const tieneVehiculo = requiereVehiculo && (vehiculo !== SIN_VEHICULO || creandoVehiculo);
 
   const cambiarTipo = (v: boolean) => {
     setCita(v);
@@ -206,6 +237,8 @@ export default function Nuevo({
       if (d.importe !== null) setImporte(String(d.importe.toFixed(2)).replace('.', ','));
       if (d.fecha) setDias([d.fecha]);
       if (d.categoria && [...CATS_GASTO, ...extras].includes(d.categoria)) setCat(d.categoria);
+      if (d.taller) setTaller(d.taller);
+      if (d.km !== null) setKmIntervencion(String(d.km));
       usarEscaneo();
       setAviso('Factura escaneada. Revisa los datos antes de guardar.');
     } catch {
@@ -243,8 +276,9 @@ export default function Nuevo({
       miembroFinal = confirmado;
     }
 
-    let vehiculoFinal: string | null = vehiculo === SIN_VEHICULO ? null : vehiculo;
-    if (creandoVehiculo) {
+    let vehiculoFinal: string | null =
+      requiereVehiculo && vehiculo !== SIN_VEHICULO ? vehiculo : null;
+    if (requiereVehiculo && creandoVehiculo) {
       const confirmado = confirmarVehiculo();
       if (!confirmado) {
         setError('Escribe el nombre del coche o moto, o elige "Sin vehículo específico".');
@@ -265,6 +299,16 @@ export default function Nuevo({
       setError('Elige al menos una fecha en el calendario.');
       return;
     }
+
+    const kmNumRaw = parseInt(kmIntervencion.replace(/[^\d]/g, ''), 10);
+    const kmNum = !Number.isNaN(kmNumRaw) && kmNumRaw > 0 ? kmNumRaw : null;
+    const proxKmRaw = parseInt(proximosKm.replace(/[^\d]/g, ''), 10);
+    const proxKmNum = !Number.isNaN(proxKmRaw) && proxKmRaw > 0 ? proxKmRaw : null;
+    const intervencionFinal =
+      vehiculoFinal && tipoIntervencion !== SIN_INTERVENCION ? tipoIntervencion : null;
+    const tallerFinal = vehiculoFinal && taller.trim() ? taller.trim() : null;
+    const proxFechaFinal = vehiculoFinal && proximaFecha ? proximaFecha : null;
+
     setGuardando(true);
     let docs: DocMeta[] = [];
     try {
@@ -274,6 +318,15 @@ export default function Nuevo({
       setError('No se pudieron guardar los documentos. Inténtalo de nuevo.');
       return;
     }
+
+    // Actualiza automáticamente el kilometraje del vehículo si el nuevo es mayor
+    if (vehiculoFinal && kmNum !== null) {
+      const actualKm = vehiculosPerfiles[vehiculoFinal]?.kilometraje ?? 0;
+      if (kmNum > actualKm) {
+        onActualizarVehiculoPerfil(vehiculoFinal, { kilometraje: kmNum });
+      }
+    }
+
     const tramos: string[][] = [dias];
     if (rep === 'Mensual') {
       for (let i = 1; i <= 11; i++) tramos.push(dias.map((d) => sumarMeses(d, i)));
@@ -281,24 +334,62 @@ export default function Nuevo({
     if (rep === 'Anual') {
       tramos.push(dias.map((d) => sumarMeses(d, 12)));
     }
-    onGuardar(
-      tramos.map((t, i) => ({
+
+    const saludTag: TipoEventoSalud | null =
+      cita && tipoSalud !== SIN_TIPO_SALUD ? (tipoSalud as TipoEventoSalud) : null;
+    const obsSalud = cita && observacionesSalud.trim() ? observacionesSalud.trim() : null;
+
+    const nuevosRegistros: Registro[] = tramos.map((t, i) => ({
+      id: nuevoId(),
+      concepto: concepto.trim(),
+      categoria: cat,
+      miembro: miembroFinal,
+      vehiculo: vehiculoFinal,
+      kmIntervencion: vehiculoFinal ? kmNum : null,
+      tipoIntervencion: intervencionFinal,
+      taller: tallerFinal,
+      proximaFecha: proxFechaFinal,
+      proximosKm: vehiculoFinal ? proxKmNum : null,
+      fecha: t[0],
+      fechaFin: t.length > 1 ? t[t.length - 1] : null,
+      dias: t.length > 1 ? t : null,
+      importe: imp,
+      pagado: false,
+      esCita: cita,
+      hora: cita ? hora : null,
+      nota: cita && nota.trim() ? nota.trim() : null,
+      tipoSalud: saludTag,
+      observacionesSalud: obsSalud,
+      docs: i === 0 ? docs : [],
+    }));
+
+    // Si se ha indicado una fecha límite para próxima revisión, crea recordatorio automático
+    if (vehiculoFinal && proxFechaFinal) {
+      const tituloProx = intervencionFinal
+        ? `Próxima revisión: ${intervencionFinal}`
+        : `Próxima revisión: ${concepto.trim()}`;
+      nuevosRegistros.push({
         id: nuevoId(),
-        concepto: concepto.trim(),
-        categoria: cat,
+        concepto: tituloProx,
+        categoria: intervencionFinal === 'Seguro del vehículo' ? 'Seguros' : 'Vehículos',
         miembro: miembroFinal,
         vehiculo: vehiculoFinal,
-        fecha: t[0],
-        fechaFin: t.length > 1 ? t[t.length - 1] : null,
-        dias: t.length > 1 ? t : null,
-        importe: imp,
+        tipoIntervencion: intervencionFinal,
+        taller: tallerFinal,
+        proximosKm: proxKmNum,
+        fecha: proxFechaFinal,
+        importe: 0,
         pagado: false,
-        esCita: cita,
-        hora: cita ? hora : null,
-        nota: cita && nota.trim() ? nota.trim() : null,
-        docs: i === 0 ? docs : [],
-      }))
-    );
+        esCita: true,
+        hora: '09:00',
+        nota: proxKmNum
+          ? `Objetivo: ${proxKmNum.toLocaleString('es-ES')} km`
+          : 'Recordatorio automático de mantenimiento',
+        docs: [],
+      });
+    }
+
+    onGuardar(nuevosRegistros);
   };
 
   const alElegir = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -337,8 +428,11 @@ export default function Nuevo({
         </div>
       ) : (
         <p className="gris pequeno" style={{ margin: '0 0 10px' }}>
-          Uso ilimitado durante tu prueba gratuita ({diasRestantes}{' '}
-          {diasRestantes === 1 ? 'día restante' : 'días restantes'}).
+          Uso gratuito ilimitado:{' '}
+          {diasRestantes === 1
+            ? 'te queda 1 día pendiente'
+            : `te quedan ${diasRestantes} días pendientes`}
+          .
         </p>
       )}
 
@@ -357,7 +451,7 @@ export default function Nuevo({
         onClick={() => setCamOpen(true)}
       >
         <Camera size={18} />
-        {cita ? 'Hacer foto con cámara' : 'Escanear factura con cámara'}
+        {cita ? 'Adjuntar foto de informe o receta' : 'Escanear factura con cámara'}
       </button>
       <button
         type="button"
@@ -387,7 +481,7 @@ export default function Nuevo({
         <input
           value={concepto}
           onChange={(e) => setConcepto(e.target.value)}
-          placeholder={cita ? 'Ej. Cita con el pediatra' : 'Ej. Fin de semana fuera'}
+          placeholder={cita ? 'Ej. Vacuna gripe o cita ITV' : 'Ej. Cambio de aceite y filtros'}
           disabled={pruebaExpirada && !cita}
         />
       </Campo>
@@ -406,6 +500,20 @@ export default function Nuevo({
             Añadir
           </button>
         </div>
+      )}
+      {cita && (
+        <>
+          <Campo label="Etiqueta de salud (opcional)">
+            <Lista valor={tipoSalud} opciones={opcionesSalud} onChange={setTipoSalud} />
+          </Campo>
+          <Campo label="Observaciones rápidas (peso, tensión, temperatura, síntomas)">
+            <input
+              value={observacionesSalud}
+              onChange={(e) => setObservacionesSalud(e.target.value)}
+              placeholder="Ej. Peso 68 kg, Tensión 12/8, Temp 36,6 ºC"
+            />
+          </Campo>
+        </>
       )}
       {!cita && (
         <Campo label="Importe (€)">
@@ -463,34 +571,123 @@ export default function Nuevo({
           </button>
         </div>
       )}
-      <Campo label="Coche o moto (opcional)">
-        <Lista
-          valor={creandoVehiculo ? OTRO_VEHICULO : vehiculo}
-          opciones={opcionesVehiculo}
-          onChange={elegirVehiculo}
-        />
-      </Campo>
-      {creandoVehiculo && (
-        <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-          <input
-            placeholder="Ej. Coche Seat Ibiza, Moto Vespa, Coche de Jorge"
-            value={nombreVehiculo}
-            onChange={(e) => setNombreVehiculo(e.target.value)}
-            aria-label="Nombre del coche o moto"
-          />
-          <button
-            type="button"
-            className="btn sec peq"
-            onClick={() => {
-              if (!confirmarVehiculo()) {
-                setError('Escribe el nombre del coche o moto.');
-              }
+      {requiereVehiculo && (
+        <>
+          <Campo label="Vehículo (coche o moto)">
+            <Lista
+              valor={creandoVehiculo ? OTRO_VEHICULO : vehiculo}
+              opciones={opcionesVehiculo}
+              onChange={elegirVehiculo}
+            />
+          </Campo>
+          {creandoVehiculo && (
+            <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+              <input
+                placeholder="Ej. Coche Seat Ibiza, Moto Vespa"
+                value={nombreVehiculo}
+                onChange={(e) => setNombreVehiculo(e.target.value)}
+                aria-label="Nombre del coche o moto"
+              />
+              <button
+                type="button"
+                className="btn sec peq"
+                onClick={() => {
+                  if (!confirmarVehiculo()) {
+                    setError('Escribe el nombre del coche o moto.');
+                  }
+                }}
+              >
+                Añadir
+              </button>
+            </div>
+          )}
+        </>
+      )}
+
+      {tieneVehiculo && (
+        <div
+          style={{
+            border: '1px solid var(--borde)',
+            borderRadius: 12,
+            padding: 12,
+            marginBottom: 14,
+            background: '#f8faff',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              color: 'var(--azul)',
+              fontWeight: 700,
+              fontSize: 15,
+              marginBottom: 10,
             }}
           >
-            Añadir
-          </button>
+            <Wrench size={16} />
+            Taller y mantenimiento
+          </div>
+
+          <Campo label="Kilómetros en la intervención">
+            <input
+              inputMode="numeric"
+              placeholder={
+                vehiculosPerfiles[vehiculo]?.kilometraje !== undefined
+                  ? `Actual: ${vehiculosPerfiles[vehiculo].kilometraje} km`
+                  : 'Ej. 92500'
+              }
+              value={kmIntervencion}
+              onChange={(e) => setKmIntervencion(e.target.value)}
+            />
+          </Campo>
+
+          <Campo label="Tipo de intervención">
+            <Lista
+              valor={tipoIntervencion}
+              opciones={opcionesIntervencion}
+              onChange={setTipoIntervencion}
+            />
+          </Campo>
+
+          <Campo label="Taller / Proveedor (opcional)">
+            <input
+              value={taller}
+              onChange={(e) => setTaller(e.target.value)}
+              placeholder="Ej. Talleres López, ITV, Mapfre"
+            />
+          </Campo>
+
+          <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+            Próxima revisión recomendada (opcional)
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <label className="campo" style={{ flex: 1, marginBottom: 0 }}>
+              <span style={{ fontSize: 12 }}>Fecha límite</span>
+              <input
+                type="date"
+                value={proximaFecha}
+                onChange={(e) => setProximaFecha(e.target.value)}
+              />
+            </label>
+            <label className="campo" style={{ flex: 1, marginBottom: 0 }}>
+              <span style={{ fontSize: 12 }}>Kilómetros objetivo</span>
+              <input
+                inputMode="numeric"
+                placeholder="Ej. 110000"
+                value={proximosKm}
+                onChange={(e) => setProximosKm(e.target.value)}
+              />
+            </label>
+          </div>
+          {proximaFecha && (
+            <p className="gris pequeno" style={{ margin: '8px 0 0' }}>
+              Se creará un recordatorio automático en Próximos vencimientos y en el Calendario.
+            </p>
+          )}
         </div>
       )}
+
       {error && <div className="error">{error}</div>}
       <button
         type="button"
@@ -503,7 +700,7 @@ export default function Nuevo({
 
       <CameraModal
         open={camOpen && !pruebaExpirada}
-        title={cita ? 'Fotografiar documento' : 'Escanear factura'}
+        title={cita ? 'Fotografiar informe o receta' : 'Escanear factura'}
         onCapture={(file) => {
           setCamOpen(false);
           void procesar(file, !cita);

@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { BellRing } from 'lucide-react';
 import { borrarDoc, guardarDoc, reducirImagen, urlDoc } from '../archivos';
 import { CameraModal } from '../components/CameraModal';
 import { DialogModal } from '../components/DialogModal';
 import { DocViewerModal } from '../components/DocViewerModal';
-import { DocMeta, MIEMBROS, Registro, eur, nuevoId, rangoTxt } from '../store';
+import { descargarAlarmaICS, etiquetaAlarmaMovil } from '../ics';
+import { DocMeta, MIEMBROS, Registro, esRegistroCompletado, eur, nuevoId, rangoTxt } from '../store';
 
 const OTRO_MIEMBRO = '➕ Escribir nombre…';
 const SIN_VEHICULO = 'Sin vehículo específico';
@@ -80,6 +82,7 @@ export default function Ficha({
   pruebaExpirada,
   onVolver,
   onPagar,
+  onReabrir,
   onEliminar,
   onActualizar,
 }: {
@@ -91,6 +94,7 @@ export default function Ficha({
   pruebaExpirada: boolean;
   onVolver: () => void;
   onPagar: (id: string) => void;
+  onReabrir: (id: string) => void;
   onEliminar: (id: string) => void;
   onActualizar: (id: string, patch: Partial<Registro>) => void;
 }) {
@@ -106,7 +110,9 @@ export default function Ficha({
   const [editandoVehiculo, setEditandoVehiculo] = useState(false);
   const [otroVehiculo, setOtroVehiculo] = useState(false);
   const [nuevoVehiculoNombre, setNuevoVehiculoNombre] = useState('');
+  const [alarmaDescargada, setAlarmaDescargada] = useState(false);
 
+  const completado = esRegistroCompletado(g);
   const docs = g.docs || [];
   const miembrosLista = Array.from(new Set([...MIEMBROS, ...miembrosExtra, g.miembro]));
   const vehiculosLista = Array.from(
@@ -171,18 +177,35 @@ export default function Ficha({
       </button>
       <h1 style={{ marginTop: 6 }}>{g.concepto}</h1>
       {g.esCita ? (
-        <span className="chip azulc" style={{ marginTop: 0 }}>
-          Cita
+        <span className={'chip ' + (completado ? 'gris' : 'azulc')} style={{ marginTop: 0 }}>
+          {completado ? 'Realizada' : 'Cita'}
         </span>
       ) : (
-        <span className={'chip ' + (g.pagado ? 'gris' : 'azulc')} style={{ marginTop: 0 }}>
-          {g.pagado ? 'Pagado' : 'Pendiente'}
+        <span className={'chip ' + (completado ? 'pagado' : 'pendiente')} style={{ marginTop: 0 }}>
+          {completado ? 'Pagado' : 'Pendiente'}
         </span>
       )}
       <div style={{ height: 14 }} />
       {fila('Categoría', g.categoria)}
+      {g.tipoSalud && fila('Tipo de salud', g.tipoSalud)}
+      {g.tipoIntervencion && fila('Intervención', g.tipoIntervencion)}
+      {g.kmIntervencion !== undefined &&
+        g.kmIntervencion !== null &&
+        fila('Kilómetros', `${g.kmIntervencion.toLocaleString('es-ES')} km`)}
+      {g.taller && fila('Taller / Proveedor', g.taller)}
+      {(g.proximaFecha || g.proximosKm) &&
+        fila(
+          'Próxima revisión',
+          [
+            g.proximaFecha ? rangoTxt({ ...g, fecha: g.proximaFecha, fechaFin: null, dias: null }) : '',
+            g.proximosKm ? `${g.proximosKm.toLocaleString('es-ES')} km` : '',
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        )}
       {fila(g.fechaFin ? 'Fechas' : g.esCita ? 'Fecha' : 'Fecha de vencimiento', rangoTxt(g))}
       {g.esCita ? fila('Hora', g.hora || '—') : fila('Importe', eur(g.importe))}
+      {g.observacionesSalud && fila('Observaciones', g.observacionesSalud)}
       {g.esCita && g.nota && fila('Lugar o nota', g.nota)}
 
       <div className="fila">
@@ -360,9 +383,39 @@ export default function Ficha({
         </>
       )}
 
-      {!g.pagado && !g.esCita && (
+      <button
+        type="button"
+        className="btn sec"
+        style={{
+          height: 'auto',
+          minHeight: 48,
+          padding: '10px 14px',
+          lineHeight: 1.3,
+          textAlign: 'center',
+        }}
+        onClick={() => {
+          descargarAlarmaICS(g);
+          setAlarmaDescargada(true);
+        }}
+      >
+        <BellRing size={18} style={{ flexShrink: 0 }} />
+        <span>{etiquetaAlarmaMovil(g)}</span>
+      </button>
+
+      {alarmaDescargada && (
+        <div className="aviso" style={{ marginTop: 8, marginBottom: 0 }}>
+          Archivo de calendario (.ics) descargado con avisos 1 día antes y 1 hora antes. Ábrelo
+          para añadirlo al Calendario de tu móvil y que suene la alarma.
+        </div>
+      )}
+
+      {!completado ? (
         <button type="button" className="btn" onClick={() => onPagar(g.id)}>
-          Marcar como pagado
+          {g.esCita ? 'Marcar como realizada' : 'Marcar como pagado'}
+        </button>
+      ) : (
+        <button type="button" className="btn sec" onClick={() => onReabrir(g.id)}>
+          Volver a marcar como pendiente
         </button>
       )}
       <button
