@@ -140,6 +140,38 @@ export async function borrarTodosLosDocs(): Promise<void> {
   }
 }
 
+// ---- Copia de seguridad: enumerar y restaurar todos los documentos ----
+export interface DocGuardado {
+  ruta: string;
+  nombre: string;
+  tipo: string;
+  blob: Blob;
+  createdAt: number;
+}
+
+export async function listarTodosLosDocs(): Promise<DocGuardado[]> {
+  const db = await abrirDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readonly');
+    const req = tx.objectStore(STORE_NAME).getAll();
+    req.onsuccess = () => resolve((req.result || []) as DocGuardado[]);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+// Reemplaza TODOS los documentos locales por los de la copia restaurada.
+export async function restaurarTodosLosDocs(docs: DocGuardado[]): Promise<void> {
+  const db = await abrirDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const store = tx.objectStore(STORE_NAME);
+    store.clear();
+    docs.forEach((d) => store.put(d));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
 export async function descargarDoc(d: DocMeta): Promise<void> {
   const blob = await leerDocBlob(d);
   const url = URL.createObjectURL(blob);
