@@ -9,6 +9,24 @@ import {
   HeartPulse,
 } from 'lucide-react';
 import { borrarDoc, guardarDoc, reducirImagen } from '../archivos';
+import {
+  DatosVexa,
+  aplicarCopia,
+  crearCopiaCompleta,
+  descargarCopiaCompleta,
+  leerCopia,
+  ultimaCopia,
+} from '../copia';
+import {
+  ConfigSync,
+  bajarCopiaSync,
+  cargarConfigSync,
+  cerrarSesionSync,
+  crearCuentaSync,
+  guardarConfigSync,
+  iniciarSesionSync,
+  subirCopiaSync,
+} from '../sincronizacion';
 import { CameraModal } from '../components/CameraModal';
 import { DialogModal } from '../components/DialogModal';
 import { DocViewerModal } from '../components/DocViewerModal';
@@ -50,6 +68,7 @@ export default function Ajustes({
   onNuevoVehiculo,
   onQuitarVehiculo,
   onActualizarVehiculoPerfil,
+  onRestaurarCopia,
   borrarTodo,
 }: {
   escaneos: number;
@@ -68,6 +87,7 @@ export default function Ajustes({
   onNuevoVehiculo: (nombre: string) => void;
   onQuitarVehiculo: (nombre: string) => void;
   onActualizarVehiculoPerfil: (nombre: string, patch: Partial<VehiculoPerfil>) => void;
+  onRestaurarCopia: (datos: DatosVexa) => void;
   borrarTodo: () => void;
 }) {
   const [aviso, setAviso] = useState<{ title: string; message: string } | null>(null);
@@ -102,32 +122,163 @@ export default function Ajustes({
     </button>
   );
 
-  const exportarDatos = () => {
-    const payload = {
-      app: 'Vexa',
-      exportadoEn: new Date().toISOString(),
-      escaneos,
-      categoriasExtra: extras,
-      personas: miembrosExtra,
-      fichasSalud,
-      vehiculos: vehiculosExtra,
-      vehiculosPerfiles,
-      registros,
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `vexa-copia-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  const datosActuales = (): DatosVexa => ({
+    registros,
+    escaneos,
+    categoriasExtra: extras,
+    personas: miembrosExtra,
+    fichasSalud,
+    vehiculos: vehiculosExtra,
+    vehiculosPerfiles,
+  });
+
+  const [copiaOcupada, setCopiaOcupada] = useState(false);
+  const [fechaUltimaCopia, setFechaUltimaCopia] = useState<string | null>(() => ultimaCopia());
+  const copiaRef = useRef<HTMLInputElement | null>(null);
+  const [copiaPendiente, setCopiaPendiente] = useState<{ texto: string; resumen: string } | null>(
+    null
+  );
+
+  const exportarCopiaCompleta = async () => {
+    setCopiaOcupada(true);
+    try {
+      const { documentos } = await descargarCopiaCompleta(datosActuales());
+      setFechaUltimaCopia(ultimaCopia());
+      setAviso({
+        title: 'Copia completa descargada',
+        message: `Un solo archivo con tus registros, fichas, vehículos y ${documentos} documento(s) adjuntos. Guárdalo fuera del móvil (correo, nube o ordenador): si pierdes el teléfono, con ese archivo recuperas todo.`,
+      });
+    } catch {
+      setAviso({ title: 'Error', message: 'No se pudo crear la copia de seguridad.' });
+    } finally {
+      setCopiaOcupada(false);
+    }
+  };
+
+  const elegirCopiaParaRestaurar = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const texto = await file.text();
+      const copia = leerCopia(texto);
+      const fecha = copia.exportadoEn
+        ? new Date(copia.exportadoEn).toLocaleString('es-ES')
+        : 'fecha desconocida';
+      setCopiaPendiente({
+        texto,
+        resumen: `Copia del ${fecha}: ${copia.datos.registros.length} registro(s) y ${copia.documentos.length} documento(s). Al restaurar se reemplaza TODO lo que hay ahora en este dispositivo.`,
+      });
+    } catch (e) {
+      setAviso({
+        title: 'Copia no válida',
+        message: e instanceof Error ? e.message : 'No se pudo leer el archivo.',
+      });
+    }
+  };
+
+  const confirmarRestaurar = async () => {
+    if (!copiaPendiente) return;
+    setCopiaOcupada(true);
+    try {
+      const datos = await aplicarCopia(leerCopia(copiaPendiente.texto));
+      onRestaurarCopia(datos);
+      setFechaUltimaCopia(ultimaCopia());
+      setAviso({
+        title: 'Copia restaurada',
+        message: 'Tus registros y documentos vuelven a estar como en la copia.',
+      });
+    } catch {
+      setAviso({ title: 'Error', message: 'No se pudo restaurar la copia.' });
+    } finally {
+      setCopiaPendiente(null);
+      setCopiaOcupada(false);
+    }
+  };
+
+  // ---- Sincronización en la nube (Supabase) ----
+  const [syncCfg, setSyncCfg] = useState<ConfigSync | null>(() => cargarConfigSync());
+  const [syncUrl, setSyncUrl] = useState(() => cargarConfigSync()?.url || '');
+  const [syncKey, setSyncKey] = useState(() => cargarConfigSync()?.anonKey || '');
+  const [syncEmail, setSyncEmail] = useState(() => cargarConfigSync()?.email || '');
+  const [syncPass, setSyncPass] = useState('');
+  const [syncOcupado, setSyncOcupado] = useState(false);
+  const [bajarPendiente, setBajarPendiente] = useState(false);
+
+  const errorSync = (e: unknown) =>
     setAviso({
-      title: 'Datos exportados',
-      message:
-        'Se ha descargado un archivo JSON con tus registros, fichas de salud, vehículos y categorías.',
+      title: 'Sincronización',
+      message: e instanceof Error ? e.message : 'No se pudo conectar. Revisa la conexión.',
     });
+
+  const conectarSync = async (crear: boolean) => {
+    if (!syncUrl.trim() || !syncKey.trim() || !syncEmail.trim() || !syncPass) {
+      setAviso({
+        title: 'Faltan datos',
+        message: 'Pega la URL y la clave pública de tu proyecto Supabase, y tu correo y contraseña de VEXA.',
+      });
+      return;
+    }
+    setSyncOcupado(true);
+    try {
+      const cfg = crear
+        ? await crearCuentaSync(syncUrl.trim(), syncKey.trim(), syncEmail.trim(), syncPass)
+        : await iniciarSesionSync(syncUrl.trim(), syncKey.trim(), syncEmail.trim(), syncPass);
+      setSyncCfg(cfg);
+      setSyncPass('');
+      setAviso({
+        title: 'Sincronización conectada',
+        message:
+          'Ya puedes subir tu copia a la nube. En otro dispositivo, conecta la misma cuenta y baja la copia.',
+      });
+    } catch (e) {
+      errorSync(e);
+    } finally {
+      setSyncOcupado(false);
+    }
+  };
+
+  const subirSync = async () => {
+    if (!syncCfg) return;
+    setSyncOcupado(true);
+    try {
+      const copia = await crearCopiaCompleta(datosActuales());
+      setSyncCfg(await subirCopiaSync(syncCfg, copia));
+      setAviso({
+        title: 'Copia subida',
+        message: `Copia completa guardada en la nube (${copia.documentos.length} documento(s)).`,
+      });
+    } catch (e) {
+      errorSync(e);
+    } finally {
+      setSyncOcupado(false);
+    }
+  };
+
+  const bajarSync = async () => {
+    if (!syncCfg) return;
+    setSyncOcupado(true);
+    try {
+      const { cfg, copia } = await bajarCopiaSync(syncCfg);
+      setSyncCfg(cfg);
+      if (!copia) {
+        setAviso({
+          title: 'Sin copia en la nube',
+          message: 'Todavía no hay ninguna copia subida con esta cuenta. Sube primero desde el dispositivo que tenga los datos.',
+        });
+        return;
+      }
+      const datos = await aplicarCopia(copia);
+      onRestaurarCopia(datos);
+      setFechaUltimaCopia(ultimaCopia());
+      setAviso({
+        title: 'Copia descargada',
+        message: 'Este dispositivo ya tiene los datos de la nube.',
+      });
+    } catch (e) {
+      errorSync(e);
+    } finally {
+      setBajarPendiente(false);
+      setSyncOcupado(false);
+    }
   };
 
   const anadirPersona = () => {
@@ -814,14 +965,136 @@ export default function Ajustes({
       {fila('Bloqueo con huella', 'Activado', { colorDer: 'var(--azul-o)' })}
       {fila('Dispositivos y sesiones')}
 
+      <h2>Copia de seguridad</h2>
+      <p className="gris pequeno" style={{ margin: '0 0 10px' }}>
+        {fechaUltimaCopia
+          ? `Última copia: ${new Date(fechaUltimaCopia).toLocaleString('es-ES')}.`
+          : 'Todavía no has hecho ninguna copia. Si pierdes el móvil, se pierde todo: haz una ahora y guárdala fuera del teléfono.'}
+      </p>
+      {fila('Descargar copia completa', copiaOcupada ? 'Creando…' : 'Descargar ›', {
+        onClick: () => {
+          if (!copiaOcupada) void exportarCopiaCompleta();
+        },
+      })}
+      {fila('Restaurar copia completa', 'Elegir archivo ›', {
+        onClick: () => copiaRef.current?.click(),
+      })}
+      <input
+        ref={copiaRef}
+        type="file"
+        accept="application/json,.json"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          void elegirCopiaParaRestaurar(f);
+        }}
+      />
+
+      <h2>Sincronización en la nube</h2>
+      {syncCfg ? (
+        <>
+          <p className="gris pequeno" style={{ margin: '0 0 10px' }}>
+            Conectado como {syncCfg.email}.
+            {syncCfg.ultimaSync
+              ? ` Última sincronización: ${new Date(syncCfg.ultimaSync).toLocaleString('es-ES')}.`
+              : ' Aún no se ha sincronizado.'}
+          </p>
+          {fila('Subir copia a la nube ahora', syncOcupado ? 'Subiendo…' : 'Subir ›', {
+            onClick: () => {
+              if (!syncOcupado) void subirSync();
+            },
+          })}
+          {fila('Bajar copia de la nube', 'Bajar ›', {
+            onClick: () => setBajarPendiente(true),
+          })}
+          {fila('Sincronización automática', syncCfg.automatica ? 'Activada' : 'Desactivada', {
+            onClick: () => {
+              const cfg = { ...syncCfg, automatica: !syncCfg.automatica };
+              guardarConfigSync(cfg);
+              setSyncCfg(cfg);
+            },
+          })}
+          {fila('Desconectar sincronización', '›', {
+            onClick: () => {
+              cerrarSesionSync();
+              setSyncCfg(null);
+            },
+          })}
+        </>
+      ) : (
+        <>
+          <p className="gris pequeno" style={{ margin: '0 0 10px' }}>
+            Opcional: con una cuenta gratuita de Supabase, tu copia completa se guarda en la nube
+            y aparece en tus otros dispositivos. Sin conectar, VEXA sigue funcionando en local y
+            sin conexión.
+          </p>
+          <label className="campo">
+            <span>URL del proyecto Supabase</span>
+            <input
+              value={syncUrl}
+              onChange={(e) => setSyncUrl(e.target.value)}
+              placeholder="https://xxxx.supabase.co"
+              autoCapitalize="none"
+            />
+          </label>
+          <label className="campo">
+            <span>Clave pública (anon)</span>
+            <input
+              value={syncKey}
+              onChange={(e) => setSyncKey(e.target.value)}
+              placeholder="eyJ…"
+              autoCapitalize="none"
+            />
+          </label>
+          <label className="campo">
+            <span>Correo de tu cuenta VEXA</span>
+            <input
+              type="email"
+              value={syncEmail}
+              onChange={(e) => setSyncEmail(e.target.value)}
+              autoCapitalize="none"
+            />
+          </label>
+          <label className="campo">
+            <span>Contraseña</span>
+            <input
+              type="password"
+              value={syncPass}
+              onChange={(e) => setSyncPass(e.target.value)}
+            />
+          </label>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button
+              type="button"
+              className="btn sec peq"
+              style={{ flex: 1 }}
+              disabled={syncOcupado}
+              onClick={() => void conectarSync(false)}
+            >
+              Iniciar sesión
+            </button>
+            <button
+              type="button"
+              className="btn sec peq"
+              style={{ flex: 1 }}
+              disabled={syncOcupado}
+              onClick={() => void conectarSync(true)}
+            >
+              Crear cuenta
+            </button>
+          </div>
+        </>
+      )}
+
       <h2>Mis datos</h2>
-      {fila('Exportar mis datos', 'Descargar ›', { onClick: exportarDatos })}
       {fila('Política de privacidad', '›', {
         onClick: () =>
           setAviso({
             title: 'Política de privacidad',
-            message:
-              'Tus registros, fichas médicas, vehículos y documentos escaneados se guardan únicamente de forma local en tu dispositivo (localStorage e IndexedDB). No enviamos tus datos a servidores externos.',
+            message: syncCfg
+              ? 'Tus datos se guardan en tu dispositivo y, porque activaste la sincronización, también en tu propio proyecto Supabase, protegidos por tu cuenta. Nadie más puede leer tu copia.'
+              : 'Tus registros, fichas médicas, vehículos y documentos escaneados se guardan únicamente de forma local en tu dispositivo (localStorage e IndexedDB). No enviamos tus datos a servidores externos salvo que actives la sincronización.',
           }),
       })}
       {fila('Eliminar mi cuenta y mis datos', '›', {
@@ -829,6 +1102,28 @@ export default function Ajustes({
         color: 'var(--rojo)',
         colorDer: 'var(--rojo)',
       })}
+
+      <DialogModal
+        open={!!copiaPendiente}
+        title="Restaurar copia completa"
+        message={copiaPendiente?.resumen || ''}
+        confirmLabel="Restaurar y reemplazar"
+        cancelLabel="Cancelar"
+        danger
+        onConfirm={() => void confirmarRestaurar()}
+        onCancel={() => setCopiaPendiente(null)}
+      />
+
+      <DialogModal
+        open={bajarPendiente}
+        title="Bajar copia de la nube"
+        message="Se reemplazarán los datos de este dispositivo por la copia guardada en la nube. ¿Continuar?"
+        confirmLabel="Bajar y reemplazar"
+        cancelLabel="Cancelar"
+        danger
+        onConfirm={() => void bajarSync()}
+        onCancel={() => setBajarPendiente(false)}
+      />
 
       <CameraModal
         open={!!camMiembro}
