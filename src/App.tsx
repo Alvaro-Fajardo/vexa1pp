@@ -13,6 +13,8 @@ import {
 } from './store';
 import { descargarAlarmaICS, etiquetaAlarmaMovil } from './ics';
 import { borrarDoc, borrarTodosLosDocs } from './archivos';
+import { DatosVexa, crearCopiaCompleta } from './copia';
+import { cargarConfigSync, subirCopiaSync } from './sincronizacion';
 import { OfflineIndicator } from './pwa/PWAComponents';
 import { SOSModal } from './components/SOSModal';
 import Login from './screens/Login';
@@ -215,6 +217,46 @@ export default function App() {
     });
   };
 
+  // Restaurar una copia completa (archivo o nube): reemplaza el estado local.
+  const restaurarCopia = (datos: DatosVexa) => {
+    setRegistros(datos.registros || []);
+    setEscaneos(datos.escaneos || 0);
+    setExtras(datos.categoriasExtra || []);
+    setMiembrosExtra(datos.personas || []);
+    setFichasSalud(datos.fichasSalud || {});
+    setVehiculosExtra(datos.vehiculos || []);
+    setVehiculosPerfiles(datos.vehiculosPerfiles || {});
+    setPantalla(null);
+  };
+
+  // Sincronización automática (si está activada y hay sesión): sube la copia
+  // completa unos segundos después del último cambio. Sin conexión o sin
+  // configurar, no hace nada y la app sigue en local.
+  useEffect(() => {
+    if (!listo || !entrado) return;
+    const cfg = cargarConfigSync();
+    if (!cfg || !cfg.automatica || !navigator.onLine) return;
+    const t = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const copia = await crearCopiaCompleta({
+            registros,
+            escaneos,
+            categoriasExtra: extras,
+            personas: miembrosExtra,
+            fichasSalud,
+            vehiculos: vehiculosExtra,
+            vehiculosPerfiles,
+          });
+          await subirCopiaSync(cfg, copia);
+        } catch {
+          /* se reintentará con el siguiente cambio o a mano en Ajustes */
+        }
+      })();
+    }, 6000);
+    return () => window.clearTimeout(t);
+  }, [listo, entrado, registros, escaneos, extras, miembrosExtra, fichasSalud, vehiculosExtra, vehiculosPerfiles]);
+
   const borrarTodo = () => {
     registros.forEach((r) => (r.docs || []).forEach((d) => void borrarDoc(d)));
     Object.values(fichasSalud).forEach((f) => (f.docs || []).forEach((d) => void borrarDoc(d)));
@@ -341,6 +383,7 @@ export default function App() {
             onNuevoVehiculo={nuevoVehiculo}
             onQuitarVehiculo={quitarVehiculo}
             onActualizarVehiculoPerfil={actualizarVehiculoPerfil}
+            onRestaurarCopia={restaurarCopia}
             borrarTodo={borrarTodo}
           />
         )}
