@@ -62,6 +62,7 @@ export interface GastoFijo {
   id: string;
   concepto: string;
   importe: number;
+  recibo?: DocMeta;
 }
 
 export interface CuotaCompra {
@@ -70,6 +71,7 @@ export interface CuotaCompra {
   importeCuota: number;
   cuotasQuedan: number;
   cuotasTotales?: number;
+  recibo?: DocMeta;
 }
 
 export interface Reserva {
