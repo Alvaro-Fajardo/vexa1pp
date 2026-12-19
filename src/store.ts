@@ -63,6 +63,7 @@ export interface GastoFijo {
   concepto: string;
   importe: number;
   recibo?: DocMeta;
+  creadoEn?: string; // fecha ISO en que se apuntó, para ordenar el registro
 }
 
 export interface CuotaCompra {
@@ -72,6 +73,7 @@ export interface CuotaCompra {
   cuotasQuedan: number;
   cuotasTotales?: number;
   recibo?: DocMeta;
+  creadoEn?: string;
 }
 
 export interface Reserva {
@@ -79,6 +81,7 @@ export interface Reserva {
   concepto: string;
   importeMensual: number;
   objetivo?: number;
+  creadoEn?: string;
 }
 
 export interface SalarioPersona {
