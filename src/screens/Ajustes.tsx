@@ -38,6 +38,7 @@ import {
   GRUPOS_SANGUINEOS,
   MIEMBROS,
   Registro,
+  SalarioPersona,
   TIPOS_COMBUSTIBLE,
   TipoCombustible,
   TipoMiembro,
@@ -68,6 +69,7 @@ export default function Ajustes({
   onNuevoVehiculo,
   onQuitarVehiculo,
   onActualizarVehiculoPerfil,
+  salarios,
   onRestaurarCopia,
   borrarTodo,
 }: {
@@ -87,6 +89,7 @@ export default function Ajustes({
   onNuevoVehiculo: (nombre: string) => void;
   onQuitarVehiculo: (nombre: string) => void;
   onActualizarVehiculoPerfil: (nombre: string, patch: Partial<VehiculoPerfil>) => void;
+  salarios: Record<string, SalarioPersona>;
   onRestaurarCopia: (datos: DatosVexa) => void;
   borrarTodo: () => void;
 }) {
@@ -130,6 +133,7 @@ export default function Ajustes({
     fichasSalud,
     vehiculos: vehiculosExtra,
     vehiculosPerfiles,
+    salarios,
   });
 
   const [copiaOcupada, setCopiaOcupada] = useState(false);

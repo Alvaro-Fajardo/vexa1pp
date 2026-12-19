@@ -1,0 +1,408 @@
+import { useState, type CSSProperties } from 'react';
+import { Campo } from '../components';
+import {
+  CuotaCompra,
+  GastoFijo,
+  Reserva,
+  SalarioPersona,
+  eur2,
+  nuevoId,
+  resumenSalario,
+  salarioVacio,
+} from '../store';
+
+function parseNum(texto: string): number {
+  const n = Number(texto.replace(/\./g, '').replace(',', '.'));
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+// Campo de importe: acepta coma decimal y no pelea con lo que se escribe.
+function ImporteInput({
+  valor,
+  onChange,
+  etiqueta,
+}: {
+  valor: number;
+  onChange: (v: number) => void;
+  etiqueta: string;
+}) {
+  const [texto, setTexto] = useState(valor ? String(valor).replace('.', ',') : '');
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      aria-label={etiqueta}
+      placeholder="0,00 €"
+      value={texto}
+      onChange={(e) => {
+        setTexto(e.target.value);
+        onChange(parseNum(e.target.value));
+      }}
+      onBlur={() => setTexto(valor ? String(valor).replace('.', ',') : '')}
+    />
+  );
+}
+
+function EnteroInput({
+  valor,
+  onChange,
+  etiqueta,
+}: {
+  valor: number;
+  onChange: (v: number) => void;
+  etiqueta: string;
+}) {
+  const [texto, setTexto] = useState(valor ? String(valor) : '');
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      aria-label={etiqueta}
+      placeholder="0"
+      value={texto}
+      onChange={(e) => {
+        const limpio = e.target.value.replace(/[^0-9]/g, '');
+        setTexto(limpio);
+        onChange(limpio ? Number(limpio) : 0);
+      }}
+      onBlur={() => setTexto(valor ? String(valor) : '')}
+    />
+  );
+}
+
+const tarjeta: CSSProperties = {
+  border: '1px solid var(--borde)',
+  borderRadius: 12,
+  padding: 14,
+  marginBottom: 12,
+};
+
+export default function Salario({
+  miembrosExtra,
+  salarios,
+  onCambiar,
+  onNuevoMiembro,
+}: {
+  miembrosExtra: string[];
+  salarios: Record<string, SalarioPersona>;
+  onCambiar: (persona: string, datos: SalarioPersona) => void;
+  onNuevoMiembro: (nombre: string) => void;
+}) {
+  const personas = Array.from(new Set(['Yo', ...miembrosExtra]));
+  const [persona, setPersona] = useState('Yo');
+  const [nuevaPersona, setNuevaPersona] = useState('');
+  const actual: SalarioPersona = salarios[persona] || salarioVacio(persona);
+  const r = resumenSalario(actual);
+
+  const cambiar = (patch: Partial<SalarioPersona>) =>
+    onCambiar(persona, { ...actual, ...patch, persona });
+
+  const cambiarGasto = (id: string, patch: Partial<GastoFijo>) =>
+    cambiar({
+      gastosFijos: actual.gastosFijos.map((g) => (g.id === id ? { ...g, ...patch } : g)),
+    });
+  const cambiarCuota = (id: string, patch: Partial<CuotaCompra>) =>
+    cambiar({ cuotas: actual.cuotas.map((c) => (c.id === id ? { ...c, ...patch } : c)) });
+  const cambiarReserva = (id: string, patch: Partial<Reserva>) =>
+    cambiar({ reservas: actual.reservas.map((x) => (x.id === id ? { ...x, ...patch } : x)) });
+
+  const anadirPersona = () => {
+    const n = nuevaPersona.trim();
+    if (!n) return;
+    onNuevoMiembro(n);
+    setPersona(n);
+    setNuevaPersona('');
+  };
+
+  const filaResumen = (texto: string, valor: number, resta = true) => (
+    <div className="fila">
+      <span>{texto}</span>
+      <b>
+        {resta && valor > 0 ? '− ' : ''}
+        {eur2(valor)}
+      </b>
+    </div>
+  );
+
+  return (
+    <div>
+      <h1>💶 Salario</h1>
+      <p className="gris" style={{ marginTop: 0 }}>
+        Pon el salario de cada persona, sus gastos fijos, las cuotas de compras y lo que quiera
+        reservar. VEXA resta todo y te dice cuánto queda para gastar en el mes.
+      </p>
+
+      <Campo label="Persona">
+        <select value={persona} onChange={(e) => setPersona(e.target.value)}>
+          {personas.map((p) => (
+            <option key={p} value={p}>
+              {p}
+            </option>
+          ))}
+        </select>
+      </Campo>
+
+      <div style={{ display: 'flex', gap: 8, marginBottom: 18 }}>
+        <input
+          type="text"
+          aria-label="Nombre de otra persona"
+          placeholder="Otra persona (nombre)"
+          value={nuevaPersona}
+          onChange={(e) => setNuevaPersona(e.target.value)}
+        />
+        <button
+          type="button"
+          className="btn sec peq"
+          style={{ height: 46 }}
+          onClick={anadirPersona}
+        >
+          + Añadir
+        </button>
+      </div>
+
+      <div
+        className="resumen"
+        style={r.resto < 0 ? { background: 'var(--rojo)' } : undefined}
+        aria-live="polite"
+      >
+        <div className="pequeno">
+          {r.resto < 0
+            ? `⚠️ A ${persona} le falta dinero este mes`
+            : `Te queda para gastar este mes (${persona})`}
+        </div>
+        <div className="v">{eur2(r.resto)}</div>
+        <div className="x">
+          Salario {eur2(r.salario)} − gastos fijos {eur2(r.gastosFijos)} − cuotas{' '}
+          {eur2(r.cuotas)} − reservas {eur2(r.reservas)}
+        </div>
+      </div>
+
+      <h2>Salario del mes</h2>
+      <Campo label={`Salario que percibe ${persona} (€ al mes)`}>
+        <ImporteInput
+          key={`salario-${persona}`}
+          etiqueta="Salario mensual en euros"
+          valor={actual.salario}
+          onChange={(v) => cambiar({ salario: v })}
+        />
+      </Campo>
+
+      <h2>Gastos fijos del mes</h2>
+      {actual.gastosFijos.length === 0 && (
+        <p className="gris pequeno">
+          Todavía no hay gastos fijos. Añade el alquiler, la luz, el teléfono…
+        </p>
+      )}
+      {actual.gastosFijos.map((g) => (
+        <div key={g.id} style={tarjeta}>
+          <Campo label="Gasto fijo (qué es)">
+            <input
+              type="text"
+              aria-label="Concepto del gasto fijo"
+              placeholder="Ej.: Alquiler"
+              value={g.concepto}
+              onChange={(e) => cambiarGasto(g.id, { concepto: e.target.value })}
+            />
+          </Campo>
+          <Campo label="Importe al mes (€)">
+            <ImporteInput
+              etiqueta={`Importe de ${g.concepto || 'gasto fijo'}`}
+              valor={g.importe}
+              onChange={(v) => cambiarGasto(g.id, { importe: v })}
+            />
+          </Campo>
+          <button
+            type="button"
+            className="btn rojo"
+            onClick={() =>
+              cambiar({ gastosFijos: actual.gastosFijos.filter((x) => x.id !== g.id) })
+            }
+          >
+            🗑️ Quitar este gasto
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        className="btn"
+        onClick={() =>
+          cambiar({
+            gastosFijos: [...actual.gastosFijos, { id: nuevoId(), concepto: '', importe: 0 }],
+          })
+        }
+      >
+        + Nuevo gasto fijo
+      </button>
+      {filaResumen('Total gastos fijos', r.gastosFijos)}
+
+      <h2>Cuotas de compras</h2>
+      {actual.cuotas.length === 0 && (
+        <p className="gris pequeno">
+          Si compraste algo a cuotas, apúntalo aquí: cuánto pagas cada mes y cuántas cuotas te
+          quedan.
+        </p>
+      )}
+      {actual.cuotas.map((c) => (
+        <div key={c.id} style={tarjeta}>
+          <Campo label="Compra a cuotas (qué es)">
+            <input
+              type="text"
+              aria-label="Concepto de la compra a cuotas"
+              placeholder="Ej.: Televisor"
+              value={c.concepto}
+              onChange={(e) => cambiarCuota(c.id, { concepto: e.target.value })}
+            />
+          </Campo>
+          <Campo label="Importe de cada cuota (€ al mes)">
+            <ImporteInput
+              etiqueta={`Cuota mensual de ${c.concepto || 'la compra'}`}
+              valor={c.importeCuota}
+              onChange={(v) => cambiarCuota(c.id, { importeCuota: v })}
+            />
+          </Campo>
+          <div style={{ display: 'flex', gap: 10 }}>
+            <div style={{ flex: 1 }}>
+              <Campo label="Cuotas que quedan">
+                <EnteroInput
+                  etiqueta="Número de cuotas que quedan"
+                  valor={c.cuotasQuedan}
+                  onChange={(v) => cambiarCuota(c.id, { cuotasQuedan: v })}
+                />
+              </Campo>
+            </div>
+            <div style={{ flex: 1 }}>
+              <Campo label="Cuotas en total">
+                <EnteroInput
+                  etiqueta="Número total de cuotas"
+                  valor={c.cuotasTotales || 0}
+                  onChange={(v) => cambiarCuota(c.id, { cuotasTotales: v })}
+                />
+              </Campo>
+            </div>
+          </div>
+          <p className="pequeno" style={{ margin: '4px 0 0' }}>
+            {c.cuotasQuedan > 0 ? (
+              <>
+                Este mes se restan <b>{eur2(c.importeCuota)}</b>. Te quedan{' '}
+                <b>{c.cuotasQuedan} cuota(s)</b>
+                {c.cuotasTotales ? ` de ${c.cuotasTotales}` : ''}: en total faltan por pagar{' '}
+                <b>{eur2(c.importeCuota * c.cuotasQuedan)}</b>.
+              </>
+            ) : (
+              <>✅ Sin cuotas pendientes: este mes no se resta nada por esta compra.</>
+            )}
+          </p>
+          {c.cuotasQuedan > 0 && (
+            <button
+              type="button"
+              className="btn sec"
+              onClick={() => cambiarCuota(c.id, { cuotasQuedan: c.cuotasQuedan - 1 })}
+            >
+              ✅ Ya pagué una cuota (quedan {c.cuotasQuedan - 1})
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn rojo"
+            onClick={() => cambiar({ cuotas: actual.cuotas.filter((x) => x.id !== c.id) })}
+          >
+            🗑️ Quitar esta cuota
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        className="btn"
+        onClick={() =>
+          cambiar({
+            cuotas: [
+              ...actual.cuotas,
+              { id: nuevoId(), concepto: '', importeCuota: 0, cuotasQuedan: 0, cuotasTotales: 0 },
+            ],
+          })
+        }
+      >
+        + Nueva cuota de compra
+      </button>
+      {filaResumen('Total cuotas de este mes', r.cuotas)}
+
+      <h2>Reservas</h2>
+      <p className="gris pequeno" style={{ marginTop: 0 }}>
+        Dinero que apartas cada mes, por ejemplo para un pago a fin de año.
+      </p>
+      {actual.reservas.map((x) => (
+        <div key={x.id} style={tarjeta}>
+          <Campo label="Reserva (para qué es)">
+            <input
+              type="text"
+              aria-label="Concepto de la reserva"
+              placeholder="Ej.: Pago de fin de año"
+              value={x.concepto}
+              onChange={(e) => cambiarReserva(x.id, { concepto: e.target.value })}
+            />
+          </Campo>
+          <Campo label="Importe a reservar cada mes (€)">
+            <ImporteInput
+              etiqueta={`Reserva mensual de ${x.concepto || 'la reserva'}`}
+              valor={x.importeMensual}
+              onChange={(v) => cambiarReserva(x.id, { importeMensual: v })}
+            />
+          </Campo>
+          <Campo label="Objetivo total (€, si lo sabes)">
+            <ImporteInput
+              etiqueta="Objetivo total de la reserva"
+              valor={x.objetivo || 0}
+              onChange={(v) => cambiarReserva(x.id, { objetivo: v })}
+            />
+          </Campo>
+          {x.objetivo && x.importeMensual > 0 ? (
+            <p className="pequeno" style={{ margin: '4px 0 0' }}>
+              Reservando {eur2(x.importeMensual)} al mes llegas a {eur2(x.objetivo)} en unos{' '}
+              <b>{Math.ceil(x.objetivo / x.importeMensual)} mes(es)</b>.
+            </p>
+          ) : null}
+          <button
+            type="button"
+            className="btn rojo"
+            onClick={() => cambiar({ reservas: actual.reservas.filter((y) => y.id !== x.id) })}
+          >
+            🗑️ Quitar esta reserva
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        className="btn"
+        onClick={() =>
+          cambiar({
+            reservas: [
+              ...actual.reservas,
+              { id: nuevoId(), concepto: '', importeMensual: 0, objetivo: 0 },
+            ],
+          })
+        }
+      >
+        + Nueva reserva
+      </button>
+      {filaResumen('Total reservas de este mes', r.reservas)}
+
+      <h2>Pronóstico del mes</h2>
+      <div style={tarjeta}>
+        {filaResumen('Salario', r.salario, false)}
+        {filaResumen('Gastos fijos', r.gastosFijos)}
+        {filaResumen('Cuotas de compras', r.cuotas)}
+        {filaResumen('Reservas', r.reservas)}
+        <div className="fila" style={{ borderBottom: 0, fontSize: 18 }}>
+          <span>
+            <b>Te queda para gastar</b>
+          </span>
+          <b style={{ color: r.resto < 0 ? 'var(--rojo)' : 'var(--azul-o)' }}>{eur2(r.resto)}</b>
+        </div>
+      </div>
+      <p className="gris pequeno">
+        Todo se guarda solo en este dispositivo y entra en la copia de seguridad y en la
+        sincronización de Ajustes.
+      </p>
+    </div>
+  );
+}
