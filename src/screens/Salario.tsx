@@ -236,6 +236,244 @@ const tarjeta: CSSProperties = {
   marginBottom: 12,
 };
 
+
+// ---- Registro completo: listado de salario, gastos, cuotas, reservas y resto ----
+type TipoRegistro = 'Salario' | 'Gasto fijo' | 'Cuota' | 'Reserva' | 'Resto';
+interface FilaRegistro {
+  clave: string;
+  persona: string;
+  tipo: TipoRegistro;
+  concepto: string;
+  detalle: string;
+  importe: number; // positivo suma (salario), negativo resta
+  fecha?: string; // ISO, si se sabe cuándo se apuntó
+}
+const ORDEN_TIPO: Record<TipoRegistro, number> = {
+  Salario: 0,
+  'Gasto fijo': 1,
+  Cuota: 2,
+  Reserva: 3,
+  Resto: 4,
+};
+const ICONO_TIPO: Record<TipoRegistro, string> = {
+  Salario: '💶',
+  'Gasto fijo': '🧾',
+  Cuota: '🛒',
+  Reserva: '🐷',
+  Resto: '✅',
+};
+
+function fechaBonita(iso?: string): string {
+  if (!iso) return 'Sin fecha';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'Sin fecha';
+  return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function filasDePersona(datos: SalarioPersona): FilaRegistro[] {
+  const filas: FilaRegistro[] = [
+    {
+      clave: `salario-${datos.persona}`,
+      persona: datos.persona,
+      tipo: 'Salario',
+      concepto: `Salario de ${datos.persona}`,
+      detalle: 'Lo que percibe al mes',
+      importe: Number(datos.salario) || 0,
+    },
+  ];
+  for (const g of datos.gastosFijos) {
+    filas.push({
+      clave: `gasto-${g.id}`,
+      persona: datos.persona,
+      tipo: 'Gasto fijo',
+      concepto: g.concepto || 'Gasto fijo sin nombre',
+      detalle: g.recibo ? 'Con foto del recibo 📷' : 'Gasto de cada mes',
+      importe: -(Number(g.importe) || 0),
+      fecha: g.creadoEn,
+    });
+  }
+  for (const c of datos.cuotas) {
+    filas.push({
+      clave: `cuota-${c.id}`,
+      persona: datos.persona,
+      tipo: 'Cuota',
+      concepto: c.concepto || 'Compra a cuotas sin nombre',
+      detalle:
+        c.cuotasQuedan > 0
+          ? `Quedan ${c.cuotasQuedan} cuota(s)${c.cuotasTotales ? ` de ${c.cuotasTotales}` : ''} · faltan ${eur2((Number(c.importeCuota) || 0) * c.cuotasQuedan)}${c.recibo ? ' · con recibo 📷' : ''}`
+          : 'Sin cuotas pendientes, este mes no resta',
+      importe: c.cuotasQuedan > 0 ? -(Number(c.importeCuota) || 0) : 0,
+      fecha: c.creadoEn,
+    });
+  }
+  for (const x of datos.reservas) {
+    filas.push({
+      clave: `reserva-${x.id}`,
+      persona: datos.persona,
+      tipo: 'Reserva',
+      concepto: x.concepto || 'Reserva sin nombre',
+      detalle: x.objetivo ? `Objetivo ${eur2(x.objetivo)}` : 'Apartado cada mes',
+      importe: -(Number(x.importeMensual) || 0),
+      fecha: x.creadoEn,
+    });
+  }
+  const r = resumenSalario(datos);
+  filas.push({
+    clave: `resto-${datos.persona}`,
+    persona: datos.persona,
+    tipo: 'Resto',
+    concepto: `Le queda para gastar a ${datos.persona}`,
+    detalle: `Salario ${eur2(r.salario)} − gastos ${eur2(r.gastosFijos)} − cuotas ${eur2(r.cuotas)} − reservas ${eur2(r.reservas)}`,
+    importe: r.resto,
+  });
+  return filas;
+}
+
+function RegistroCompleto({
+  personas,
+  salarios,
+  personaActual,
+  onCerrar,
+}: {
+  personas: string[];
+  salarios: Record<string, SalarioPersona>;
+  personaActual: string;
+  onCerrar: () => void;
+}) {
+  const [filtro, setFiltro] = useState(personaActual);
+  const [orden, setOrden] = useState<'fecha' | 'tipo'>('tipo');
+  const elegidas = filtro === 'Todas' ? personas : [filtro];
+  const datos = elegidas.map((p) => salarios[p] || salarioVacio(p));
+  const filas = datos.flatMap(filasDePersona);
+  const ordenadas = [...filas].sort((a, b) => {
+    if (orden === 'tipo') {
+      return (
+        ORDEN_TIPO[a.tipo] - ORDEN_TIPO[b.tipo] ||
+        a.persona.localeCompare(b.persona) ||
+        a.concepto.localeCompare(b.concepto)
+      );
+    }
+    // Por fecha: primero lo más reciente; salario y resto (sin fecha) al principio y al final.
+    if (a.tipo === 'Salario' || b.tipo === 'Resto') return -1;
+    if (b.tipo === 'Salario' || a.tipo === 'Resto') return 1;
+    return (b.fecha || '').localeCompare(a.fecha || '') || a.concepto.localeCompare(b.concepto);
+  });
+  const totales = datos.reduce(
+    (t, d) => {
+      const r = resumenSalario(d);
+      return {
+        salario: t.salario + r.salario,
+        gastosFijos: t.gastosFijos + r.gastosFijos,
+        cuotas: t.cuotas + r.cuotas,
+        reservas: t.reservas + r.reservas,
+        resto: t.resto + r.resto,
+      };
+    },
+    { salario: 0, gastosFijos: 0, cuotas: 0, reservas: 0, resto: 0 }
+  );
+  const filaTotal = (texto: string, valor: number, resta = true) => (
+    <div className="fila">
+      <span>{texto}</span>
+      <b>
+        {resta && valor > 0 ? '− ' : ''}
+        {eur2(valor)}
+      </b>
+    </div>
+  );
+
+  return (
+    <div>
+      <h1>📋 Registro completo</h1>
+      <p className="gris" style={{ marginTop: 0 }}>
+        Todos los registros del salario: salario, gastos fijos, cuotas, reservas y lo que queda.
+      </p>
+      <Campo label="Persona">
+        <select value={filtro} onChange={(e) => setFiltro(e.target.value)}>
+          <option value="Todas">Todas las personas</option>
+          {personas.map((p) => (
+            <option key={p} value={p}>
+              {p}
+            </option>
+          ))}
+        </select>
+      </Campo>
+      <p className="pequeno" style={{ margin: '4px 0' }}>
+        <b>Ordenar el listado:</b>
+      </p>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button
+          type="button"
+          className={orden === 'tipo' ? 'btn' : 'btn sec'}
+          style={{ flex: 1 }}
+          onClick={() => setOrden('tipo')}
+        >
+          Por tipo
+        </button>
+        <button
+          type="button"
+          className={orden === 'fecha' ? 'btn' : 'btn sec'}
+          style={{ flex: 1 }}
+          onClick={() => setOrden('fecha')}
+        >
+          Por fecha
+        </button>
+      </div>
+
+      <h2>Totales{filtro === 'Todas' ? ' (todas las personas)' : ` de ${filtro}`}</h2>
+      <div style={tarjeta}>
+        {filaTotal('💶 Salario', totales.salario, false)}
+        {filaTotal('🧾 Gastos fijos', totales.gastosFijos)}
+        {filaTotal('🛒 Cuotas de este mes', totales.cuotas)}
+        {filaTotal('🐷 Reservas', totales.reservas)}
+        <div className="fila" style={{ borderBottom: 0, fontSize: 18 }}>
+          <span>
+            <b>✅ Resto para gastar</b>
+          </span>
+          <b style={{ color: totales.resto < 0 ? 'var(--rojo)' : 'var(--azul-o)' }}>
+            {eur2(totales.resto)}
+          </b>
+        </div>
+      </div>
+
+      <h2>Listado ({ordenadas.length} registros)</h2>
+      {ordenadas.map((f) => (
+        <div key={f.clave} style={{ ...tarjeta, padding: 12 }}>
+          <div className="fila" style={{ borderBottom: 0, alignItems: 'flex-start' }}>
+            <span>
+              <b>
+                {ICONO_TIPO[f.tipo]} {f.concepto}
+              </b>
+              <br />
+              <span className="pequeno gris">
+                {f.tipo} · {f.persona} · {fechaBonita(f.fecha)}
+                <br />
+                {f.detalle}
+              </span>
+            </span>
+            <b
+              style={{
+                whiteSpace: 'nowrap',
+                color:
+                  f.tipo === 'Resto'
+                    ? f.importe < 0
+                      ? 'var(--rojo)'
+                      : 'var(--azul-o)'
+                    : undefined,
+              }}
+            >
+              {f.importe > 0 && f.tipo !== 'Resto' ? '+ ' : f.importe < 0 ? '− ' : ''}
+              {eur2(Math.abs(f.importe))}
+            </b>
+          </div>
+        </div>
+      ))}
+      <button type="button" className="btn" onClick={onCerrar}>
+        ‹ Volver a Salario
+      </button>
+    </div>
+  );
+}
+
 export default function Salario({
   miembrosExtra,
   salarios,
@@ -250,6 +488,7 @@ export default function Salario({
   const personas = Array.from(new Set(['Yo', ...miembrosExtra]));
   const [persona, setPersona] = useState('Yo');
   const [nuevaPersona, setNuevaPersona] = useState('');
+  const [verRegistro, setVerRegistro] = useState(false);
   const actual: SalarioPersona = salarios[persona] || salarioVacio(persona);
   const r = resumenSalario(actual);
 
@@ -282,6 +521,17 @@ export default function Salario({
       </b>
     </div>
   );
+
+  if (verRegistro) {
+    return (
+      <RegistroCompleto
+        personas={personas}
+        salarios={salarios}
+        personaActual={persona}
+        onCerrar={() => setVerRegistro(false)}
+      />
+    );
+  }
 
   return (
     <div>
@@ -335,6 +585,10 @@ export default function Salario({
           {eur2(r.cuotas)} − reservas {eur2(r.reservas)}
         </div>
       </div>
+
+      <button type="button" className="btn" onClick={() => setVerRegistro(true)}>
+        📋 Ver registro completo
+      </button>
 
       <h2>Salario del mes</h2>
       <Campo label={`Salario que percibe ${persona} (€ al mes)`}>
@@ -391,7 +645,7 @@ export default function Salario({
         className="btn"
         onClick={() =>
           cambiar({
-            gastosFijos: [...actual.gastosFijos, { id: nuevoId(), concepto: '', importe: 0 }],
+            gastosFijos: [...actual.gastosFijos, { id: nuevoId(), concepto: '', importe: 0, creadoEn: new Date().toISOString() }],
           })
         }
       >
@@ -486,7 +740,7 @@ export default function Salario({
           cambiar({
             cuotas: [
               ...actual.cuotas,
-              { id: nuevoId(), concepto: '', importeCuota: 0, cuotasQuedan: 0, cuotasTotales: 0 },
+              { id: nuevoId(), concepto: '', importeCuota: 0, cuotasQuedan: 0, cuotasTotales: 0, creadoEn: new Date().toISOString() },
             ],
           })
         }
@@ -546,7 +800,7 @@ export default function Salario({
           cambiar({
             reservas: [
               ...actual.reservas,
-              { id: nuevoId(), concepto: '', importeMensual: 0, objetivo: 0 },
+              { id: nuevoId(), concepto: '', importeMensual: 0, objetivo: 0, creadoEn: new Date().toISOString() },
             ],
           })
         }
