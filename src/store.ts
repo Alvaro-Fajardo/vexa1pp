@@ -57,6 +57,58 @@ export interface VehiculoPerfil {
   kilometraje?: number;
 }
 
+// ---- Salario mensual por persona ----
+export interface GastoFijo {
+  id: string;
+  concepto: string;
+  importe: number;
+}
+
+export interface CuotaCompra {
+  id: string;
+  concepto: string;
+  importeCuota: number;
+  cuotasQuedan: number;
+  cuotasTotales?: number;
+}
+
+export interface Reserva {
+  id: string;
+  concepto: string;
+  importeMensual: number;
+  objetivo?: number;
+}
+
+export interface SalarioPersona {
+  persona: string;
+  salario: number;
+  gastosFijos: GastoFijo[];
+  cuotas: CuotaCompra[];
+  reservas: Reserva[];
+}
+
+export function salarioVacio(persona: string): SalarioPersona {
+  return { persona, salario: 0, gastosFijos: [], cuotas: [], reservas: [] };
+}
+
+export function resumenSalario(s: SalarioPersona) {
+  const gastosFijos = s.gastosFijos.reduce((t, g) => t + (Number(g.importe) || 0), 0);
+  const cuotas = s.cuotas.reduce(
+    (t, c) => t + (c.cuotasQuedan > 0 ? Number(c.importeCuota) || 0 : 0),
+    0
+  );
+  const reservas = s.reservas.reduce((t, r) => t + (Number(r.importeMensual) || 0), 0);
+  const salario = Number(s.salario) || 0;
+  return {
+    salario,
+    gastosFijos,
+    cuotas,
+    reservas,
+    totalDescuentos: gastosFijos + cuotas + reservas,
+    resto: salario - gastosFijos - cuotas - reservas,
+  };
+}
+
 export const INTERVENCIONES_TALLER = [
   'Cambio de aceite',
   'Filtro de aceite',
@@ -175,6 +227,13 @@ export const sumarMeses = (s: string, n: number) => {
 
 // ---- Importes ----
 export const eur = (v: number) => `${Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')} €`;
+
+// Importe con céntimos, para salario, gastos fijos, cuotas y reservas.
+export const eur2 = (v: number) =>
+  `${(Number(v) || 0).toLocaleString('es-ES', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} €`;
 
 // Las citas NUNCA suman en los totales económicos.
 export const suma = (lista: Registro[]) =>

@@ -4,6 +4,7 @@ import {
   EJEMPLOS,
   FichaSalud,
   Registro,
+  SalarioPersona,
   VehiculoPerfil,
   cargar,
   estadoPrueba,
@@ -21,17 +22,19 @@ import Login from './screens/Login';
 import Home from './screens/Home';
 import Calendario from './screens/Calendario';
 import Registros from './screens/Registros';
+import Salario from './screens/Salario';
 import Ajustes from './screens/Ajustes';
 import Ficha from './screens/Ficha';
 import Nuevo from './screens/Nuevo';
 
-type TabId = 'inicio' | 'calendario' | 'registros' | 'ajustes';
+type TabId = 'inicio' | 'calendario' | 'registros' | 'salario' | 'ajustes';
 type PantallaState = { tipo: 'nuevo' } | { tipo: 'ficha'; id: string } | null;
 
 const TABS: [TabId, string][] = [
   ['inicio', 'Inicio'],
   ['calendario', 'Calendario'],
   ['registros', 'Registros'],
+  ['salario', 'Salario'],
   ['ajustes', 'Ajustes'],
 ];
 
@@ -45,6 +48,7 @@ export default function App() {
   const [vehiculosExtra, setVehiculosExtra] = useState<string[]>([]);
   const [vehiculosPerfiles, setVehiculosPerfiles] = useState<Record<string, VehiculoPerfil>>({});
   const [fichasSalud, setFichasSalud] = useState<Record<string, FichaSalud>>({});
+  const [salarios, setSalarios] = useState<Record<string, SalarioPersona>>({});
   const [entrado, setEntrado] = useState(false);
   const [tab, setTab] = useState<TabId>('inicio');
   const [pantalla, setPantalla] = useState<PantallaState>(null);
@@ -67,6 +71,7 @@ export default function App() {
       setVehiculosExtra(await cargar<string[]>('vehiculos', []));
       setVehiculosPerfiles(await cargar<Record<string, VehiculoPerfil>>('vehiculosPerfiles', {}));
       setFichasSalud(await cargar<Record<string, FichaSalud>>('fichasSalud', {}));
+      setSalarios(await cargar<Record<string, SalarioPersona>>('salarios', {}));
       setListo(true);
     })();
   }, []);
@@ -99,6 +104,9 @@ export default function App() {
   useEffect(() => {
     if (listo) void guardar('fichasSalud', fichasSalud);
   }, [fichasSalud, listo]);
+  useEffect(() => {
+    if (listo) void guardar('salarios', salarios);
+  }, [salarios, listo]);
 
   useEffect(() => {
     const actualizarHora = () => setAhoraMs(Date.now());
@@ -180,7 +188,15 @@ export default function App() {
       delete next[n];
       return next;
     });
+    setSalarios((prev) => {
+      const next = { ...prev };
+      delete next[n];
+      return next;
+    });
   };
+
+  const actualizarSalario = (persona: string, datos: SalarioPersona) =>
+    setSalarios((prev) => ({ ...prev, [persona]: datos }));
 
   const actualizarFichaSalud = (nombreId: string, patch: Partial<FichaSalud>) => {
     setFichasSalud((prev) => {
@@ -226,6 +242,7 @@ export default function App() {
     setFichasSalud(datos.fichasSalud || {});
     setVehiculosExtra(datos.vehiculos || []);
     setVehiculosPerfiles(datos.vehiculosPerfiles || {});
+    setSalarios(datos.salarios || {});
     setPantalla(null);
   };
 
@@ -247,6 +264,7 @@ export default function App() {
             fichasSalud,
             vehiculos: vehiculosExtra,
             vehiculosPerfiles,
+            salarios,
           });
           await subirCopiaSync(cfg, copia);
         } catch {
@@ -255,7 +273,7 @@ export default function App() {
       })();
     }, 6000);
     return () => window.clearTimeout(t);
-  }, [listo, entrado, registros, escaneos, extras, miembrosExtra, fichasSalud, vehiculosExtra, vehiculosPerfiles]);
+  }, [listo, entrado, registros, escaneos, extras, miembrosExtra, fichasSalud, vehiculosExtra, vehiculosPerfiles, salarios]);
 
   const borrarTodo = () => {
     registros.forEach((r) => (r.docs || []).forEach((d) => void borrarDoc(d)));
@@ -266,6 +284,7 @@ export default function App() {
     setVehiculosExtra([]);
     setVehiculosPerfiles({});
     setFichasSalud({});
+    setSalarios({});
     setRegistros([]);
     setEscaneos(0);
     setInicioPrueba(Date.now());
@@ -365,6 +384,14 @@ export default function App() {
             vehiculosPerfiles={vehiculosPerfiles}
           />
         )}
+        {tab === 'salario' && (
+          <Salario
+            miembrosExtra={miembrosExtra}
+            salarios={salarios}
+            onCambiar={actualizarSalario}
+            onNuevoMiembro={nuevoMiembro}
+          />
+        )}
         {tab === 'ajustes' && (
           <Ajustes
             escaneos={escaneos}
@@ -383,6 +410,7 @@ export default function App() {
             onNuevoVehiculo={nuevoVehiculo}
             onQuitarVehiculo={quitarVehiculo}
             onActualizarVehiculoPerfil={actualizarVehiculoPerfil}
+            salarios={salarios}
             onRestaurarCopia={restaurarCopia}
             borrarTodo={borrarTodo}
           />

@@ -3,7 +3,7 @@
 // adjuntos (fotos/PDF de IndexedDB, en base64). Sin servidor:
 // el archivo se descarga y se puede restaurar en cualquier dispositivo.
 import { listarTodosLosDocs, restaurarTodosLosDocs, DocGuardado } from './archivos';
-import { FichaSalud, Registro, VehiculoPerfil } from './store';
+import { FichaSalud, Registro, SalarioPersona, VehiculoPerfil } from './store';
 
 export interface DatosVexa {
   registros: Registro[];
@@ -13,6 +13,8 @@ export interface DatosVexa {
   fichasSalud: Record<string, FichaSalud>;
   vehiculos: string[];
   vehiculosPerfiles: Record<string, VehiculoPerfil>;
+  // Opcional: las copias antiguas no lo traen.
+  salarios?: Record<string, SalarioPersona>;
 }
 
 export interface CopiaCompleta {
@@ -126,6 +128,7 @@ export function leerCopia(texto: string): CopiaCompleta {
         fichasSalud: raw.fichasSalud || {},
         vehiculos: raw.vehiculos || [],
         vehiculosPerfiles: raw.vehiculosPerfiles || {},
+        salarios: raw.salarios || {},
       },
       documentos: [],
     };
