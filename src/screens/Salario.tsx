@@ -82,7 +82,8 @@ function FotoRecibo({
   concepto: string;
   onCambiar: (r: DocMeta | undefined) => void;
 }) {
-  const inputRef = useRef<HTMLInputElement>(null);
+  const camaraRef = useRef<HTMLInputElement>(null);
+  const galeriaRef = useRef<HTMLInputElement>(null);
   const [url, setUrl] = useState('');
   const [ampliada, setAmpliada] = useState(false);
   const [ocupado, setOcupado] = useState(false);
@@ -132,10 +133,22 @@ function FotoRecibo({
   return (
     <div style={{ margin: '10px 0' }}>
       <input
-        ref={inputRef}
+        ref={camaraRef}
         type="file"
         accept="image/*"
-        aria-label="Foto del recibo"
+        capture="environment"
+        aria-label="Hacer foto del recibo con la cámara"
+        style={{ display: 'none' }}
+        onChange={(e) => {
+          void elegir(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+      />
+      <input
+        ref={galeriaRef}
+        type="file"
+        accept="image/*"
+        aria-label="Elegir foto del recibo de la galería"
         style={{ display: 'none' }}
         onChange={(e) => {
           void elegir(e.target.files?.[0]);
@@ -161,13 +174,24 @@ function FotoRecibo({
           </p>
         </>
       ) : null}
+      <p className="pequeno" style={{ margin: '4px 0' }}>
+        <b>{recibo ? 'Cambiar la foto del recibo:' : 'Foto del recibo:'}</b>
+      </p>
       <button
         type="button"
         className="btn sec"
         disabled={ocupado}
-        onClick={() => inputRef.current?.click()}
+        onClick={() => camaraRef.current?.click()}
       >
-        {ocupado ? '⏳ Guardando foto…' : recibo ? '📷 Cambiar foto del recibo' : '📷 Foto del recibo'}
+        {ocupado ? '⏳ Guardando foto…' : '📷 Hacer foto'}
+      </button>
+      <button
+        type="button"
+        className="btn sec"
+        disabled={ocupado}
+        onClick={() => galeriaRef.current?.click()}
+      >
+        🖼️ Elegir de la galería
       </button>
       {recibo ? (
         <button type="button" className="btn rojo" onClick={() => void quitar()}>
