@@ -5,10 +5,15 @@ import {
   CuotaCompra,
   DocMeta,
   GastoFijo,
+  IngresoPrevisto,
+  MESES,
   Reserva,
   SalarioPersona,
+  TipoIngreso,
   eur2,
+  hoy,
   nuevoId,
+  resumenAutonomo,
   resumenSalario,
   salarioVacio,
 } from '../store';
@@ -238,7 +243,7 @@ const tarjeta: CSSProperties = {
 
 
 // ---- Registro completo: listado de salario, gastos, cuotas, reservas y resto ----
-type TipoRegistro = 'Salario' | 'Gasto fijo' | 'Cuota' | 'Reserva' | 'Resto';
+type TipoRegistro = 'Salario' | 'Ingreso' | 'Gasto fijo' | 'Cuota' | 'Reserva' | 'Resto' | 'Estimación año';
 interface FilaRegistro {
   clave: string;
   persona: string;
@@ -250,17 +255,26 @@ interface FilaRegistro {
 }
 const ORDEN_TIPO: Record<TipoRegistro, number> = {
   Salario: 0,
-  'Gasto fijo': 1,
-  Cuota: 2,
-  Reserva: 3,
-  Resto: 4,
+  Ingreso: 1,
+  'Gasto fijo': 2,
+  Cuota: 3,
+  Reserva: 4,
+  Resto: 5,
+  'Estimación año': 6,
+};
+const NOMBRE_TIPO_INGRESO: Record<TipoIngreso, string> = {
+  evento: 'Evento',
+  venta: 'Venta',
+  factura: 'Factura',
 };
 const ICONO_TIPO: Record<TipoRegistro, string> = {
   Salario: '💶',
+  Ingreso: '🎪',
   'Gasto fijo': '🧾',
   Cuota: '🛒',
   Reserva: '🐷',
   Resto: '✅',
+  'Estimación año': '📅',
 };
 
 function fechaBonita(iso?: string): string {
@@ -317,7 +331,29 @@ function filasDePersona(datos: SalarioPersona): FilaRegistro[] {
       fecha: x.creadoEn,
     });
   }
+  for (const i of datos.ingresos || []) {
+    filas.push({
+      clave: `ingreso-${i.id}`,
+      persona: datos.persona,
+      tipo: 'Ingreso',
+      concepto: i.nombre || `${NOMBRE_TIPO_INGRESO[i.tipo] || 'Ingreso'} sin nombre`,
+      detalle: `${NOMBRE_TIPO_INGRESO[i.tipo] || 'Ingreso'} · previsto ${eur2(i.importePrevisto)}${i.importeReal ? ` · real ${eur2(i.importeReal)}` : ''} · gastos ${eur2(i.gastosAsociados || 0)}`,
+      importe: (Number(i.importePrevisto) || 0) - (Number(i.gastosAsociados) || 0),
+      fecha: i.fecha,
+    });
+  }
   const r = resumenSalario(datos);
+  if (datos.modo === 'autonomo') {
+    const a = resumenAutonomo(datos);
+    filas.push({
+      clave: `estimacion-${datos.persona}`,
+      persona: datos.persona,
+      tipo: 'Estimación año',
+      concepto: `Estimación ${a.anio} de ${datos.persona}`,
+      detalle: `Previstos ${eur2(a.previstos)} − gastos asociados ${eur2(a.gastosAsociados)} − gastos fijos/cuotas/reservas del año ${eur2(a.descuentosAnio)}`,
+      importe: a.estimacionAnio,
+    });
+  }
   filas.push({
     clave: `resto-${datos.persona}`,
     persona: datos.persona,
@@ -354,22 +390,28 @@ function RegistroCompleto({
       );
     }
     // Por fecha: primero lo más reciente; salario y resto (sin fecha) al principio y al final.
-    if (a.tipo === 'Salario' || b.tipo === 'Resto') return -1;
-    if (b.tipo === 'Salario' || a.tipo === 'Resto') return 1;
+    const alFinal = (t: TipoRegistro) => t === 'Resto' || t === 'Estimación año';
+    if (a.tipo === 'Salario' || alFinal(b.tipo)) return -1;
+    if (b.tipo === 'Salario' || alFinal(a.tipo)) return 1;
     return (b.fecha || '').localeCompare(a.fecha || '') || a.concepto.localeCompare(b.concepto);
   });
   const totales = datos.reduce(
     (t, d) => {
       const r = resumenSalario(d);
+      const a = resumenAutonomo(d);
       return {
         salario: t.salario + r.salario,
         gastosFijos: t.gastosFijos + r.gastosFijos,
         cuotas: t.cuotas + r.cuotas,
         reservas: t.reservas + r.reservas,
         resto: t.resto + r.resto,
+        previstos: t.previstos + a.previstos,
+        gastosAsociados: t.gastosAsociados + a.gastosAsociados,
+        estimacionAnio: t.estimacionAnio + a.estimacionAnio,
+        hayAutonomo: t.hayAutonomo || d.modo === 'autonomo',
       };
     },
-    { salario: 0, gastosFijos: 0, cuotas: 0, reservas: 0, resto: 0 }
+    { salario: 0, gastosFijos: 0, cuotas: 0, reservas: 0, resto: 0, previstos: 0, gastosAsociados: 0, estimacionAnio: 0, hayAutonomo: false }
   );
   const filaTotal = (texto: string, valor: number, resta = true) => (
     <div className="fila">
@@ -385,7 +427,7 @@ function RegistroCompleto({
     <div>
       <h1>📋 Registro completo</h1>
       <p className="gris" style={{ marginTop: 0 }}>
-        Todos los registros del salario: salario, gastos fijos, cuotas, reservas y lo que queda.
+        Todos los registros: salario o ingresos de autónomo, gastos fijos, cuotas, reservas y lo que queda.
       </p>
       <Campo label="Persona">
         <select value={filtro} onChange={(e) => setFiltro(e.target.value)}>
@@ -422,6 +464,9 @@ function RegistroCompleto({
       <h2>Totales{filtro === 'Todas' ? ' (todas las personas)' : ` de ${filtro}`}</h2>
       <div style={tarjeta}>
         {filaTotal('💶 Salario', totales.salario, false)}
+        {totales.hayAutonomo ? filaTotal('🎪 Ingresos previstos del año', totales.previstos, false) : null}
+        {totales.hayAutonomo ? filaTotal('🎪 Gastos asociados a ingresos', totales.gastosAsociados) : null}
+        {totales.hayAutonomo ? filaTotal('📅 Estimación del año', totales.estimacionAnio, false) : null}
         {filaTotal('🧾 Gastos fijos', totales.gastosFijos)}
         {filaTotal('🛒 Cuotas de este mes', totales.cuotas)}
         {filaTotal('🐷 Reservas', totales.reservas)}
@@ -491,6 +536,9 @@ export default function Salario({
   const [verRegistro, setVerRegistro] = useState(false);
   const actual: SalarioPersona = salarios[persona] || salarioVacio(persona);
   const r = resumenSalario(actual);
+  const modo = actual.modo || 'salario';
+  const autonomo = resumenAutonomo(actual);
+  const mesActual = autonomo.porMes[new Date().getMonth()];
 
   const cambiar = (patch: Partial<SalarioPersona>) =>
     onCambiar(persona, { ...actual, ...patch, persona });
@@ -503,6 +551,10 @@ export default function Salario({
     cambiar({ cuotas: actual.cuotas.map((c) => (c.id === id ? { ...c, ...patch } : c)) });
   const cambiarReserva = (id: string, patch: Partial<Reserva>) =>
     cambiar({ reservas: actual.reservas.map((x) => (x.id === id ? { ...x, ...patch } : x)) });
+  const cambiarIngreso = (id: string, patch: Partial<IngresoPrevisto>) =>
+    cambiar({
+      ingresos: (actual.ingresos || []).map((i) => (i.id === id ? { ...i, ...patch } : i)),
+    });
 
   const anadirPersona = () => {
     const n = nuevaPersona.trim();
@@ -569,36 +621,203 @@ export default function Salario({
         </button>
       </div>
 
-      <div
-        className="resumen"
-        style={r.resto < 0 ? { background: 'var(--rojo)' } : undefined}
-        aria-live="polite"
-      >
-        <div className="pequeno">
-          {r.resto < 0
-            ? `⚠️ A ${persona} le falta dinero este mes`
-            : `Te queda para gastar este mes (${persona})`}
-        </div>
-        <div className="v">{eur2(r.resto)}</div>
-        <div className="x">
-          Salario {eur2(r.salario)} − gastos fijos {eur2(r.gastosFijos)} − cuotas{' '}
-          {eur2(r.cuotas)} − reservas {eur2(r.reservas)}
-        </div>
+      <p className="pequeno" style={{ margin: '4px 0' }}>
+        <b>¿Cómo gana el dinero {persona}?</b>
+      </p>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+        <button
+          type="button"
+          className={modo === 'salario' ? 'btn' : 'btn sec'}
+          style={{ flex: 1 }}
+          onClick={() => cambiar({ modo: 'salario' })}
+        >
+          💶 Salario
+        </button>
+        <button
+          type="button"
+          className={modo === 'autonomo' ? 'btn' : 'btn sec'}
+          style={{ flex: 1 }}
+          onClick={() => cambiar({ modo: 'autonomo', ingresos: actual.ingresos || [] })}
+        >
+          🎪 Autónomo / negocio
+        </button>
       </div>
+
+      {modo === 'autonomo' ? (
+        <div
+          className="resumen"
+          style={autonomo.estimacionAnio < 0 ? { background: 'var(--rojo)' } : undefined}
+          aria-live="polite"
+        >
+          <div className="pequeno">Estimación de {autonomo.anio} para {persona}</div>
+          <div className="v">{eur2(autonomo.estimacionAnio)}</div>
+          <div className="x">
+            Ingresos previstos {eur2(autonomo.previstos)} − gastos asociados{' '}
+            {eur2(autonomo.gastosAsociados)} − gastos fijos, cuotas y reservas del año{' '}
+            {eur2(autonomo.descuentosAnio)}. Este mes ({MESES[new Date().getMonth()]}):{' '}
+            {eur2(mesActual.total)}
+          </div>
+        </div>
+      ) : (
+        <div
+          className="resumen"
+          style={r.resto < 0 ? { background: 'var(--rojo)' } : undefined}
+          aria-live="polite"
+        >
+          <div className="pequeno">
+            {r.resto < 0
+              ? `⚠️ A ${persona} le falta dinero este mes`
+              : `Te queda para gastar este mes (${persona})`}
+          </div>
+          <div className="v">{eur2(r.resto)}</div>
+          <div className="x">
+            Salario {eur2(r.salario)} − gastos fijos {eur2(r.gastosFijos)} − cuotas{' '}
+            {eur2(r.cuotas)} − reservas {eur2(r.reservas)}
+          </div>
+        </div>
+      )}
 
       <button type="button" className="btn" onClick={() => setVerRegistro(true)}>
         📋 Ver registro completo
       </button>
 
-      <h2>Salario del mes</h2>
-      <Campo label={`Salario que percibe ${persona} (€ al mes)`}>
-        <ImporteInput
-          key={`salario-${persona}`}
-          etiqueta="Salario mensual en euros"
-          valor={actual.salario}
-          onChange={(v) => cambiar({ salario: v })}
-        />
-      </Campo>
+      {modo === 'salario' ? (
+        <>
+          <h2>Salario del mes</h2>
+          <Campo label={`Salario que percibe ${persona} (€ al mes)`}>
+            <ImporteInput
+              key={`salario-${persona}`}
+              etiqueta="Salario mensual en euros"
+              valor={actual.salario}
+              onChange={(v) => cambiar({ salario: v })}
+            />
+          </Campo>
+        </>
+      ) : (
+        <>
+          <h2>Ingresos previstos (eventos, ventas y facturas)</h2>
+          <p className="gris pequeno" style={{ marginTop: 0 }}>
+            Apunta lo que crees que vas a vender o facturar, con la fecha que quieras. VEXA suma
+            el mes y estima el año.
+          </p>
+          {(actual.ingresos || []).length === 0 && (
+            <p className="gris pequeno">Todavía no hay ingresos. Añade el primer evento o venta.</p>
+          )}
+          {(actual.ingresos || []).map((i) => (
+            <div key={i.id} style={tarjeta}>
+              <Campo label="Nombre de evento o factura">
+                <input
+                  type="text"
+                  aria-label="Nombre de evento o factura"
+                  placeholder="Ej.: Fiesta mayor de Piera / Factura 12"
+                  value={i.nombre}
+                  onChange={(e) => cambiarIngreso(i.id, { nombre: e.target.value })}
+                />
+              </Campo>
+              <Campo label="Tipo">
+                <select
+                  aria-label="Tipo de ingreso"
+                  value={i.tipo}
+                  onChange={(e) => cambiarIngreso(i.id, { tipo: e.target.value as TipoIngreso })}
+                >
+                  <option value="evento">Evento</option>
+                  <option value="venta">Venta</option>
+                  <option value="factura">Factura</option>
+                </select>
+              </Campo>
+              <Campo label="Fecha (elige la que quieras)">
+                <input
+                  type="date"
+                  aria-label="Fecha del evento, venta o factura"
+                  value={i.fecha}
+                  onChange={(e) => cambiarIngreso(i.id, { fecha: e.target.value || hoy() })}
+                />
+              </Campo>
+              <Campo label="Importe previsto (€)">
+                <ImporteInput
+                  etiqueta={`Importe previsto de ${i.nombre || 'este ingreso'}`}
+                  valor={i.importePrevisto}
+                  onChange={(v) => cambiarIngreso(i.id, { importePrevisto: v })}
+                />
+              </Campo>
+              <Campo label="Importe real (€, cuando lo sepas)">
+                <ImporteInput
+                  etiqueta={`Importe real de ${i.nombre || 'este ingreso'}`}
+                  valor={i.importeReal || 0}
+                  onChange={(v) => cambiarIngreso(i.id, { importeReal: v })}
+                />
+              </Campo>
+              <Campo label="Gastos de este evento/venta (€)">
+                <ImporteInput
+                  etiqueta={`Gastos asociados a ${i.nombre || 'este ingreso'}`}
+                  valor={i.gastosAsociados || 0}
+                  onChange={(v) => cambiarIngreso(i.id, { gastosAsociados: v })}
+                />
+              </Campo>
+              <p className="pequeno" style={{ margin: '4px 0 0' }}>
+                Neto previsto: <b>{eur2((i.importePrevisto || 0) - (i.gastosAsociados || 0))}</b>
+                {i.importeReal ? (
+                  <>
+                    {' '}· Neto real: <b>{eur2(i.importeReal - (i.gastosAsociados || 0))}</b>
+                  </>
+                ) : null}
+              </p>
+              <button
+                type="button"
+                className="btn rojo"
+                onClick={() =>
+                  cambiar({ ingresos: (actual.ingresos || []).filter((x) => x.id !== i.id) })
+                }
+              >
+                🗑️ Quitar este ingreso
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              cambiar({
+                ingresos: [
+                  ...(actual.ingresos || []),
+                  {
+                    id: nuevoId(),
+                    nombre: '',
+                    tipo: 'evento',
+                    fecha: hoy(),
+                    importePrevisto: 0,
+                    importeReal: 0,
+                    gastosAsociados: 0,
+                    creadoEn: new Date().toISOString(),
+                  },
+                ],
+              })
+            }
+          >
+            + Nuevo ingreso
+          </button>
+          <h2>Estimación por mes ({autonomo.anio})</h2>
+          <div style={tarjeta}>
+            {autonomo.porMes.map((m) => (
+              <div key={m.mes} className="fila">
+                <span>
+                  {MESES[m.mes]}
+                  <span className="pequeno gris">
+                    {' '}· previsto {eur2(m.previsto)} − gastos {eur2(m.gastosAsociados)} − fijos/cuotas/reservas {eur2(autonomo.descuentosMes)}
+                  </span>
+                </span>
+                <b style={{ color: m.total < 0 ? 'var(--rojo)' : undefined }}>{eur2(m.total)}</b>
+              </div>
+            ))}
+            <div className="fila" style={{ borderBottom: 0, fontSize: 18 }}>
+              <span><b>📅 Estimación del año</b></span>
+              <b style={{ color: autonomo.estimacionAnio < 0 ? 'var(--rojo)' : 'var(--azul-o)' }}>
+                {eur2(autonomo.estimacionAnio)}
+              </b>
+            </div>
+          </div>
+        </>
+      )}
 
       <h2>Gastos fijos del mes</h2>
       {actual.gastosFijos.length === 0 && (
@@ -809,18 +1028,35 @@ export default function Salario({
       </button>
       {filaResumen('Total reservas de este mes', r.reservas)}
 
-      <h2>Pronóstico del mes</h2>
+      <h2>{modo === 'autonomo' ? `Pronóstico de ${autonomo.anio}` : 'Pronóstico del mes'}</h2>
       <div style={tarjeta}>
-        {filaResumen('Salario', r.salario, false)}
-        {filaResumen('Gastos fijos', r.gastosFijos)}
-        {filaResumen('Cuotas de compras', r.cuotas)}
-        {filaResumen('Reservas', r.reservas)}
-        <div className="fila" style={{ borderBottom: 0, fontSize: 18 }}>
-          <span>
-            <b>Te queda para gastar</b>
-          </span>
-          <b style={{ color: r.resto < 0 ? 'var(--rojo)' : 'var(--azul-o)' }}>{eur2(r.resto)}</b>
-        </div>
+        {modo === 'autonomo' ? (
+          <>
+            {filaResumen('Ingresos previstos del año', autonomo.previstos, false)}
+            {filaResumen('Gastos asociados a ingresos', autonomo.gastosAsociados)}
+            {filaResumen('Gastos fijos, cuotas y reservas (año)', autonomo.descuentosAnio)}
+            <div className="fila" style={{ borderBottom: 0, fontSize: 18 }}>
+              <span><b>Estimación del año</b></span>
+              <b style={{ color: autonomo.estimacionAnio < 0 ? 'var(--rojo)' : 'var(--azul-o)' }}>
+                {eur2(autonomo.estimacionAnio)}
+              </b>
+            </div>
+          </>
+        ) : null}
+        {modo === 'salario' ? filaResumen('Salario', r.salario, false) : null}
+        {modo === 'salario' ? (
+          <>
+            {filaResumen('Gastos fijos', r.gastosFijos)}
+            {filaResumen('Cuotas de compras', r.cuotas)}
+            {filaResumen('Reservas', r.reservas)}
+            <div className="fila" style={{ borderBottom: 0, fontSize: 18 }}>
+              <span>
+                <b>Te queda para gastar</b>
+              </span>
+              <b style={{ color: r.resto < 0 ? 'var(--rojo)' : 'var(--azul-o)' }}>{eur2(r.resto)}</b>
+            </div>
+          </>
+        ) : null}
       </div>
       <p className="gris pequeno">
         Todo se guarda solo en este dispositivo y entra en la copia de seguridad y en la

@@ -84,16 +84,67 @@ export interface Reserva {
   creadoEn?: string;
 }
 
+export type ModoSalario = 'salario' | 'autonomo';
+export type TipoIngreso = 'evento' | 'venta' | 'factura';
+
+// Ingreso previsto de un autónomo/negocio: un evento, una venta o una factura.
+export interface IngresoPrevisto {
+  id: string;
+  nombre: string; // nombre del evento o de la factura
+  tipo: TipoIngreso;
+  fecha: string; // AAAA-MM-DD, la fecha que elija la persona
+  importePrevisto: number;
+  importeReal?: number; // opcional: lo que se ganó de verdad (0 = aún sin apuntar)
+  gastosAsociados: number; // gastos de ese evento/venta/factura
+  creadoEn?: string;
+}
+
 export interface SalarioPersona {
   persona: string;
   salario: number;
   gastosFijos: GastoFijo[];
   cuotas: CuotaCompra[];
   reservas: Reserva[];
+  modo?: ModoSalario; // opcional: copias antiguas = 'salario'
+  ingresos?: IngresoPrevisto[]; // solo modo autónomo
 }
 
 export function salarioVacio(persona: string): SalarioPersona {
-  return { persona, salario: 0, gastosFijos: [], cuotas: [], reservas: [] };
+  return { persona, salario: 0, gastosFijos: [], cuotas: [], reservas: [], modo: 'salario', ingresos: [] };
+}
+
+// Estimación del autónomo/negocio: ingresos previstos por mes y del año,
+// menos gastos asociados y menos gastos fijos/cuotas/reservas de cada mes.
+export function resumenAutonomo(s: SalarioPersona, anio = new Date().getFullYear()) {
+  const base = resumenSalario(s);
+  const ingresos = (s.ingresos || []).filter((i) => (i.fecha || '').startsWith(`${anio}-`));
+  const previstos = ingresos.reduce((t, i) => t + (Number(i.importePrevisto) || 0), 0);
+  const reales = ingresos.reduce((t, i) => t + (Number(i.importeReal) || 0), 0);
+  const gastosAsociados = ingresos.reduce((t, i) => t + (Number(i.gastosAsociados) || 0), 0);
+  const porMes = Array.from({ length: 12 }, (_, m) => {
+    const delMes = ingresos.filter((i) => Number((i.fecha || '').slice(5, 7)) === m + 1);
+    const previsto = delMes.reduce((t, i) => t + (Number(i.importePrevisto) || 0), 0);
+    const real = delMes.reduce((t, i) => t + (Number(i.importeReal) || 0), 0);
+    const gastos = delMes.reduce((t, i) => t + (Number(i.gastosAsociados) || 0), 0);
+    return {
+      mes: m,
+      previsto,
+      real,
+      gastosAsociados: gastos,
+      total: previsto - gastos - base.totalDescuentos,
+      cuantos: delMes.length,
+    };
+  });
+  return {
+    anio,
+    previstos,
+    reales,
+    gastosAsociados,
+    descuentosMes: base.totalDescuentos,
+    descuentosAnio: base.totalDescuentos * 12,
+    estimacionAnio: previstos - gastosAsociados - base.totalDescuentos * 12,
+    porMes,
+  };
 }
 
 export function resumenSalario(s: SalarioPersona) {
