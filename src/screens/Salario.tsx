@@ -1,7 +1,9 @@
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { borrarDoc, guardarDoc, reducirImagen, urlDoc } from '../archivos';
 import { Campo } from '../components';
 import {
   CuotaCompra,
+  DocMeta,
   GastoFijo,
   Reserva,
   SalarioPersona,
@@ -67,6 +69,139 @@ function EnteroInput({
       }}
       onBlur={() => setTexto(valor ? String(valor) : '')}
     />
+  );
+}
+
+// Foto del recibo asociada a un gasto fijo o a una cuota (luz, agua, compra…).
+function FotoRecibo({
+  recibo,
+  concepto,
+  onCambiar,
+}: {
+  recibo?: DocMeta;
+  concepto: string;
+  onCambiar: (r: DocMeta | undefined) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [url, setUrl] = useState('');
+  const [ampliada, setAmpliada] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+
+  useEffect(() => {
+    let viva = true;
+    let creada = '';
+    if (recibo) {
+      urlDoc(recibo)
+        .then((u) => {
+          creada = u;
+          if (viva) setUrl(u);
+        })
+        .catch(() => viva && setUrl(''));
+    } else {
+      setUrl('');
+    }
+    return () => {
+      viva = false;
+      if (creada) URL.revokeObjectURL(creada);
+    };
+  }, [recibo]);
+
+  const elegir = async (file: File | undefined) => {
+    if (!file) return;
+    setOcupado(true);
+    try {
+      const blob = file.type.startsWith('image/') ? await reducirImagen(file) : file;
+      const meta = await guardarDoc({
+        id: nuevoId(),
+        nombre: `Recibo ${concepto || 'gasto'}.jpg`,
+        tipo: blob.type || 'image/jpeg',
+        blob,
+      });
+      if (recibo) await borrarDoc(recibo);
+      onCambiar(meta);
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const quitar = async () => {
+    if (recibo) await borrarDoc(recibo);
+    onCambiar(undefined);
+  };
+
+  return (
+    <div style={{ margin: '10px 0' }}>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        aria-label="Foto del recibo"
+        style={{ display: 'none' }}
+        onChange={(e) => {
+          void elegir(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+      />
+      {recibo && url ? (
+        <>
+          <button
+            type="button"
+            onClick={() => setAmpliada(true)}
+            aria-label="Ver la foto del recibo en grande"
+            style={{ display: 'block', width: '100%', padding: 0, border: 0, background: 'none' }}
+          >
+            <img
+              src={url}
+              alt={`Recibo de ${concepto || 'este gasto'}`}
+              style={{ width: '100%', maxHeight: 220, objectFit: 'cover', borderRadius: 12 }}
+            />
+          </button>
+          <p className="pequeno gris" style={{ margin: '4px 0' }}>
+            Toca la foto para verla en grande.
+          </p>
+        </>
+      ) : null}
+      <button
+        type="button"
+        className="btn sec"
+        disabled={ocupado}
+        onClick={() => inputRef.current?.click()}
+      >
+        {ocupado ? '⏳ Guardando foto…' : recibo ? '📷 Cambiar foto del recibo' : '📷 Foto del recibo'}
+      </button>
+      {recibo ? (
+        <button type="button" className="btn rojo" onClick={() => void quitar()}>
+          🗑️ Quitar foto del recibo
+        </button>
+      ) : null}
+      {ampliada && url ? (
+        <div
+          role="dialog"
+          aria-label="Foto del recibo ampliada"
+          onClick={() => setAmpliada(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0,0,0,0.92)',
+            zIndex: 50,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+        >
+          <img
+            src={url}
+            alt={`Recibo de ${concepto || 'este gasto'}`}
+            style={{ maxWidth: '100%', maxHeight: '82vh', objectFit: 'contain' }}
+          />
+          <button type="button" className="btn" style={{ marginTop: 14 }}>
+            ✕ Cerrar
+          </button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -211,6 +346,11 @@ export default function Salario({
               onChange={(v) => cambiarGasto(g.id, { importe: v })}
             />
           </Campo>
+          <FotoRecibo
+            recibo={g.recibo}
+            concepto={g.concepto}
+            onCambiar={(recibo) => cambiarGasto(g.id, { recibo })}
+          />
           <button
             type="button"
             className="btn rojo"
@@ -301,6 +441,11 @@ export default function Salario({
               ✅ Ya pagué una cuota (quedan {c.cuotasQuedan - 1})
             </button>
           )}
+          <FotoRecibo
+            recibo={c.recibo}
+            concepto={c.concepto}
+            onCambiar={(recibo) => cambiarCuota(c.id, { recibo })}
+          />
           <button
             type="button"
             className="btn rojo"
