@@ -1,6 +1,6 @@
-# Manual de utilización de VEXA
+# Manual de utilización de VEXA Free
 
-**Calendario inteligente familiar: gastos, citas, documentos, salud, vehículos, salario y negocio**
+**VEXA Free · Versión gratuita completa, sin límite de días. Calendario inteligente familiar: gastos, citas, documentos, salud, vehículos, salario y negocio**
 
 - Dirección de la aplicación: <https://vexa1app.vercel.app/>
 - Manual preparado el **20 de diciembre de 2026**, según la versión revisada ese día.
@@ -12,8 +12,8 @@
 
 ## Índice
 
-1. [Qué es VEXA y qué puede hacer](#1-qué-es-vexa-y-qué-puede-hacer)
-2. [Antes de empezar: instalación, entrada y prueba de 15 días](#2-antes-de-empezar-instalación-entrada-y-prueba-de-15-días)
+1. [Qué es VEXA Free y qué puede hacer](#1-qué-es-vexa-free-y-qué-puede-hacer)
+2. [Antes de empezar: instalación, entrada y versión gratuita completa](#2-antes-de-empezar-instalación-entrada-y-versión-gratuita-completa)
 3. [Cómo moverse por la aplicación](#3-cómo-moverse-por-la-aplicación)
 4. [Inicio](#4-inicio)
 5. [Crear un gasto, una factura, una cita o un recordatorio](#5-crear-un-gasto-una-factura-una-cita-o-un-recordatorio)
@@ -40,9 +40,11 @@
 
 ---
 
-## 1. Qué es VEXA y qué puede hacer
+## 1. Qué es VEXA Free y qué puede hacer
 
-VEXA reúne en un solo sitio:
+**VEXA Free es la versión gratuita completa: no tiene límite de días, no caduca y no cierra la cámara, el escáner, las facturas ni los documentos.**
+
+VEXA Free reúne en un solo sitio:
 
 - **Gastos y vencimientos:** facturas, seguros, ITV, cuotas y otros pagos.
 - **Citas y recordatorios:** médico, colegio, veterinario, trámites, revisiones, etc.
@@ -65,21 +67,20 @@ VEXA reúne en un solo sitio:
 - No envía avisos automáticos por sí sola cuando la aplicación está cerrada. Para que el móvil avise hay que descargar el archivo de calendario `.ics` de cada registro y abrirlo/guardarlo en el calendario del teléfono.
 - No paga facturas ni se conecta con el banco.
 - La pantalla inicial de acceso es, en la versión revisada, una **demostración**: no comprueba de verdad el correo, la passkey ni el código de dos pasos.
-- El botón **«Mejorar a Vexa Pro»** muestra de momento «disponible próximamente».
 - Las filas **«Passkey»**, **«Verificación en 2 pasos»**, **«Bloqueo con huella»** y **«Dispositivos y sesiones»** de Ajustes tampoco activan todavía esas funciones, aunque las tres primeras pongan «Activada» o «Activado».
 
 ---
 
-## 2. Antes de empezar: instalación, entrada y prueba de 15 días
+## 2. Antes de empezar: instalación, entrada y versión gratuita completa
 
-### 2.1 Abrir VEXA
+### 2.1 Abrir VEXA Free
 
 1. Abre el navegador del móvil u ordenador.
 2. Escribe esta dirección:
 
    `https://vexa1app.vercel.app/`
 
-3. Espera a que cargue la pantalla **«Vexa»**.
+3. Espera a que cargue la pantalla **«VEXA Free»**.
 
 También puedes guardar la dirección en favoritos para no escribirla cada vez.
 
@@ -89,11 +90,11 @@ Instalarla pone un icono en la pantalla de inicio y facilita abrirla como una ap
 
 #### Android con Chrome
 
-Si VEXA muestra **«Instalar Vexa en el móvil»**:
+Si VEXA muestra **«Instalar VEXA Free en el móvil»**:
 
-1. Toca **«Instalar Vexa en el móvil»**.
+1. Toca **«Instalar VEXA Free en el móvil»**.
 2. Acepta la instalación cuando el móvil lo pregunte.
-3. Busca después el icono **Vexa** en la pantalla de inicio.
+3. Busca después el icono **VEXA Free** en la pantalla de inicio.
 
 Si muestra **«Cómo instalar la app»**:
 
@@ -115,7 +116,7 @@ Si ya está instalada, el botón de instalación puede no aparecer.
 
 ### 2.3 Primera entrada
 
-La primera pantalla dice **«Vexa»** y **«Accede de forma segura»**. Verás:
+La primera pantalla dice **«VEXA Free»** y **«Versión gratuita completa · Sin límite de días»**. Verás:
 
 - **«Correo electrónico»**
 - **«Entrar con passkey»**
@@ -141,27 +142,25 @@ Sirven para ver cómo funciona la aplicación. Puedes:
 
 - Tocarlos para abrirlos.
 - Marcarlos como pagados o realizados.
-- Eliminarlos uno a uno desde su ficha con **«Eliminar registro»**.
+- Eliminarlos uno a uno con el botón **«🗑️ Borrar»** de cada tarjeta, o desde su ficha con **«🗑️ Borrar este registro»**. Siempre pide confirmación.
 
 No borres todo desde Ajustes solo para quitar los ejemplos si ya has metido datos tuyos.
 
-### 2.5 Prueba gratuita de 15 días
+Si le pasas el enlace a otra persona para que lo abra **en su propio móvil**, no verá tus registros: cada dispositivo guarda sus datos por separado, salvo que conecte tu misma cuenta de sincronización. En su móvil solo aparecerán los datos de ejemplo de la primera vez, que puede eliminar uno a uno o borrar todos con el botón de Ajustes explicado en la sección 20.4.
 
-En **Inicio** y **Ajustes** se indica cuántos días de prueba quedan.
+### 2.5 Versión gratuita completa, sin límite de días
 
-Durante la prueba se puede usar la cámara, escanear y adjuntar nuevas facturas o documentos a registros.
+**VEXA Free no tiene prueba de días ni fecha de caducidad.** En **Inicio** se lee **«Sin límite de días · Todas las funciones abiertas»** y en **Ajustes**, **«VEXA Free · Versión gratuita completa, sin límite de días»**.
 
-Cuando la prueba termina:
+Están siempre abiertos, también pasados 15 días o cualquier otro plazo:
 
-- En Inicio aparece **«Prueba gratuita de 15 días finalizada · Cámara y nuevas facturas cerradas»**.
-- En Nuevo registro aparece **«Período de prueba de 15 días finalizado»**.
-- La cámara, el escáner y la subida de nuevas facturas/documentos a registros quedan cerrados.
-- Se pueden seguir consultando y descargando los documentos ya guardados.
-- Se pueden crear citas o recordatorios sin documentos adjuntos.
-- No se pueden crear nuevos gastos/facturas desde Nuevo registro.
-- El botón **«Mejorar a Vexa Pro»** todavía no abre un pago real; muestra que estará disponible próximamente.
+- La cámara y el escáner de facturas.
+- Crear gastos y facturas nuevas.
+- Adjuntar fotos y documentos a registros nuevos o ya guardados.
+- La foto de recibo en **Salario** y la foto de caja/receta en la ficha de salud.
+- Copia de seguridad completa y sincronización opcional.
 
-En la versión revisada, la foto de recibo de la pestaña **Salario** y la foto de caja/receta de la ficha de salud no están bloqueadas por el fin de la prueba. Esto describe el comportamiento actual, no una promesa para versiones futuras.
+No hay botón de pago ni versión Pro que desbloquear en VEXA Free.
 
 ### 2.6 Sin conexión
 
@@ -239,14 +238,14 @@ Toca **«Inicio»** en la barra inferior.
 
 Arriba:
 
-- **«Vexa»**
-- Los días de prueba que quedan o el aviso de prueba finalizada.
+- **«VEXA Free»**
+- **«Sin límite de días · Todas las funciones abiertas»**.
 - Botón rojo **«SOS»**, arriba a la derecha.
 
 Debajo:
 
 - Tarjeta azul **«Pendiente hasta fin de año»** con una cantidad en euros.
-- Si se puede instalar, **«Instalar Vexa en el móvil»**, **«Instalar en iPhone / iPad»** o **«Cómo instalar la app»**.
+- Si se puede instalar, **«Instalar VEXA Free en el móvil»**, **«Instalar en iPhone / iPad»** o **«Cómo instalar la app»**.
 - Título **«Próximos vencimientos»**.
 - Hasta cuatro registros pendientes, ordenados por fecha.
 - Botón redondo **+** abajo a la derecha.
@@ -630,7 +629,7 @@ Debajo de Documentos hay dos botones:
 
 Elige foto o PDF. La foto se reduce para ocupar menos espacio y queda adjunta al registro.
 
-Si la prueba de 15 días terminó, estos botones se sustituyen por un aviso y no se pueden subir documentos nuevos a registros. Los ya guardados se pueden seguir abriendo y descargando.
+En VEXA Free estos botones están siempre disponibles, sin límite de días.
 
 ### 7.5 Quitar un documento
 
@@ -668,12 +667,19 @@ Si te equivocaste:
 
 En las tarjetas del historial el botón se llama **«Volver a pendiente»**.
 
-### 7.9 Eliminar un registro
+### 7.9 Borrar un registro, uno a uno
 
-1. Abre su ficha.
-2. Toca **«Eliminar registro»**.
-3. Lee la confirmación: se elimina el registro y sus documentos adjuntos.
-4. Toca **«Eliminar»** para borrarlo o **«Cancelar»** para conservarlo.
+Sí: se puede borrar registro por registro, sin tocar los demás. Hay tres sitios:
+
+- En **Inicio**, **Calendario** y **Registros**, cada tarjeta tiene a la derecha el botón rojo **«🗑️ Borrar»**.
+- En el **historial**, cada tarjeta tiene **«🗑️ Borrar este registro»**.
+- Dentro de la ficha del registro, al final, está **«🗑️ Borrar este registro»**.
+
+1. Toca el botón de borrar de ese registro.
+2. Lee la confirmación **«¿Borrar este registro?»**: dice qué registro es y si tiene documentos adjuntos.
+3. Toca **«Sí, borrar este registro»** para borrarlo o **«Cancelar, no borrar»** para conservarlo.
+
+Se borra solo ese registro y sus documentos adjuntos. No se puede deshacer. Para borrar **todos** los registros y datos de una vez, usa el botón de **Ajustes → Mis datos** de la sección 20.4.
 
 ### 7.10 Qué no se puede editar en la ficha actual
 
@@ -877,7 +883,7 @@ Desde Registros o Historial:
 
 1. Aplica primero los filtros que quieras.
 2. Toca **«Guardar PDF»**.
-3. Revisa la vista **«Vexa · Gastos pendientes»**, **«Vexa · Citas pendientes»**, **«Vexa · Historial de Gastos»** o **«Vexa · Historial de Citas»**.
+3. Revisa la vista **«VEXA Free · Gastos pendientes»**, **«VEXA Free · Citas pendientes»**, **«VEXA Free · Historial de Gastos»** o **«VEXA Free · Historial de Citas»**.
 4. Toca **«Imprimir / Guardar PDF»**.
 5. Elige impresora o «Guardar como PDF», según el móvil u ordenador.
 6. Cierra con la **✕**.
@@ -1371,7 +1377,7 @@ Al final toca **«‹ Volver a Salario»**.
 
 Toca **«Ajustes»** en la barra inferior.
 
-Arriba se ve el estado de la prueba y **«Mejorar a Vexa Pro»**. Después, **«Aplicación»** puede mostrar el botón de instalación.
+Arriba se ve **«VEXA Free · Versión gratuita completa, sin límite de días»**. Después, **«Aplicación»** puede mostrar el botón de instalación.
 
 ### 15.1 Añadir una persona o mascota
 
@@ -1637,7 +1643,7 @@ Para activarla hace falta tener preparado un proyecto de Supabase con la tabla y
 
 - **«URL del proyecto Supabase»**
 - **«Clave pública (anon)»**
-- **«Correo de tu cuenta VEXA»**
+- **«Correo de tu cuenta de sincronización»**
 - **«Contraseña»**
 
 No compartas tu contraseña por chat ni la escribas en este manual. La clave pública no sustituye a la contraseña: cada cuenta solo puede acceder a su propia copia si el proyecto está bien configurado.
@@ -1650,7 +1656,7 @@ Si no tienes esos datos o no sabes qué pegar, pide ayuda a quien te preparó VE
 2. Baja hasta **«Sincronización en la nube»**.
 3. Pega la **«URL del proyecto Supabase»**.
 4. Pega la **«Clave pública (anon)»**.
-5. Escribe el **«Correo de tu cuenta VEXA»**.
+5. Escribe el **«Correo de tu cuenta de sincronización»**.
 6. Escribe la **«Contraseña»**.
 7. Si es la primera vez y aún no tienes cuenta, toca **«Crear cuenta»**.
 8. Si ya tienes cuenta, toca **«Iniciar sesión»**.
@@ -1746,17 +1752,20 @@ Ten especial cuidado con:
 
 Comparte solo lo necesario y con la persona adecuada.
 
-### 20.4 Eliminar mi cuenta y mis datos
+### 20.4 Borrar todos los registros y datos de este dispositivo
 
-En **Ajustes → Mis datos** está:
+En **Ajustes**, baja hasta **«Mis datos»**. Allí está el botón grande rojo:
 
-**«Eliminar mi cuenta y mis datos»**
+**«🗑️ Borrar todos los registros y datos»**
 
-1. Tócalo solo si quieres borrar todo lo local.
-2. Lee el aviso **«Eliminar datos»**.
-3. Toca **«Eliminar todo»** para confirmar o **«Cancelar»** para salir.
+Sirve para dejar VEXA Free vacía en ese dispositivo, por ejemplo para quitar los datos de ejemplo o antes de pasársela a otra persona en el mismo aparato.
 
-Se borran registros, fichas médicas, vehículos, salario/autónomo y documentos guardados en ese dispositivo. También se reinicia la prueba y vuelve a la pantalla de entrada.
+1. Antes de borrar, toca **«Descargar copia completa»** en **Copia de seguridad** si puede que necesites los datos.
+2. Toca **«🗑️ Borrar todos los registros y datos»**.
+3. Lee el aviso **«¿Borrar todos los registros y datos?»**.
+4. Toca **«Sí, borrar todo»** para confirmar o **«Cancelar, no borrar»** para salir sin borrar nada.
+
+Se borran de **ese dispositivo**: registros y citas, personas añadidas, fichas de salud, vehículos, salario/autónomo y documentos o fotos adjuntos. Después vuelve a la pantalla de entrada y, al entrar, VEXA Free estará vacía (no vuelven los datos de ejemplo).
 
 No borra automáticamente:
 
@@ -1764,9 +1773,11 @@ No borra automáticamente:
 - La copia guardada en la nube.
 - La cuenta de sincronización.
 - Eventos `.ics` ya guardados en el calendario del móvil.
-- PDF o documentos descargados/compartidos fuera de VEXA.
+- PDF o documentos descargados/compartidos fuera de VEXA Free.
 
-Antes de borrar, descarga una copia completa si puede que necesites los datos.
+Para proteger la nube, al borrar se **desconecta la sincronización solo en ese dispositivo**: así la copia vacía no se sube sola y no sobrescribe la copia guardada en la nube. Si luego quieres recuperar esos datos, vuelve a conectar la misma cuenta en **Ajustes → Sincronización en la nube** y toca **«Bajar copia de la nube»**.
+
+> Si la otra persona va a usar VEXA Free en **su propio móvil**, no necesitas borrar tus datos: pásale el enlace y en su móvil empezará con sus propios datos locales. No le des tu cuenta de sincronización si no quieres que vea o sobrescriba tu copia de la nube.
 
 ---
 
@@ -1881,7 +1892,7 @@ El botón redondo **+** solo está en **Inicio**, abajo a la derecha encima de l
 ### La cámara no se abre o no pide permiso
 
 1. Comprueba que estás en **«Gasto / Factura»** o en la ficha correcta.
-2. Si la prueba terminó, la cámara de registros está cerrada.
+2. En VEXA Free no hay límite de días: si la cámara no abre, revisa el permiso de cámara del navegador o usa **«Elegir foto de galería o PDF»**.
 3. Acepta el permiso de cámara del navegador/móvil.
 4. Prueba **«Usar cámara nativa del móvil»**.
 5. O usa **«Elegir foto de galería o PDF»** y elige una foto ya hecha.
@@ -1907,7 +1918,7 @@ VEXA no avisa sola con la aplicación cerrada. Hay que:
 
 ### Guardé un gasto con importe o fecha equivocados
 
-La ficha actual no permite editar esos campos. Elimina el registro con **«Eliminar registro»** y créalo de nuevo bien. Si tenía documentos, vuelve a adjuntarlos.
+La ficha actual no permite editar esos campos. Borra el registro con **«🗑️ Borrar»** o **«🗑️ Borrar este registro»** y créalo de nuevo bien. Si tenía documentos, vuelve a adjuntarlos.
 
 ### Un gasto pagado sigue en pendientes
 
@@ -1958,7 +1969,7 @@ Revisa:
 
 ### No puedo adjuntar documentos nuevos
 
-Probablemente terminó la prueba de 15 días. En registros, cámara y subida de documentos quedan cerradas. Puedes consultar/descargar los existentes y crear citas sin adjuntos. La foto de recibo de Salario y la de caja/receta en Ajustes siguen disponibles en la versión revisada.
+En VEXA Free no hay límite de días ni documentos cerrados por fecha. Comprueba el permiso de cámara del navegador, prueba **«Elegir foto de galería o PDF»** y revisa que el archivo sea una foto o un PDF. Si el móvil está sin espacio, libera espacio y vuelve a intentarlo.
 
 ### La copia no se descarga o no la encuentro
 
@@ -2004,7 +2015,7 @@ Para usar VEXA sin sorpresas, ten en cuenta:
 
 1. **Acceso inicial de demostración:** correo, passkey y código no se comprueban de verdad.
 2. **Sin avisos push propios:** las alarmas dependen del archivo `.ics` guardado en el calendario del móvil.
-3. **Prueba de 15 días:** al terminar se cierran cámara/escáner y nuevas facturas/documentos en registros; Vexa Pro aún no está disponible.
+3. **Sin límite de días:** VEXA Free es gratuita completa; cámara, escáner, facturas y documentos no se cierran por fecha.
 4. **Edición limitada de registros:** no se puede cambiar concepto, importe, fecha, hora o categoría desde la ficha.
 5. **OCR solo en fotos de gasto:** no lee PDF ni fotos de citas; puede equivocarse y hay que revisar.
 6. **Repeticiones:** mensual crea 12 conjuntos en total y anual crea el actual más el del año siguiente; documentos solo en el primero.
@@ -2013,7 +2024,7 @@ Para usar VEXA sin sorpresas, ten en cuenta:
 9. **Importe real de autónomo:** se guarda y muestra neto real, pero no alimenta la estimación.
 10. **Sincronización por copia completa:** no fusiona cambios simultáneos; la última subida gana.
 11. **Copia sin contraseña:** el archivo `.json` contiene datos sensibles y debe guardarse en sitio seguro.
-12. **Botones de seguridad/Pro:** Passkey, 2 pasos, huella, dispositivos y Vexa Pro son de momento informativos o «próximamente».
+12. **Botones de seguridad:** Passkey, 2 pasos, huella y dispositivos son de momento informativos o «próximamente».
 13. **Borrados directos en Salario/Ajustes:** quitar gasto, cuota, reserva, ingreso, foto de recibo, persona o vehículo no pide confirmación.
 14. **Totales de registros redondeados:** en Inicio, Calendario y Registros los importes de gastos se muestran en euros sin céntimos; en Salario sí se muestran con céntimos.
 
@@ -2068,7 +2079,9 @@ Para usar VEXA sin sorpresas, ten en cuenta:
 - **«Marcar como pagado»**
 - **«Marcar como realizada»**
 - **«Volver a marcar como pendiente»**
-- **«Eliminar registro»**
+- **«🗑️ Borrar»** (en cada tarjeta de Inicio, Calendario y Registros)
+- **«🗑️ Borrar este registro»** (historial y ficha)
+- **«Sí, borrar este registro»** / **«Cancelar, no borrar»**
 
 ### Calendario
 
@@ -2128,8 +2141,7 @@ Para usar VEXA sin sorpresas, ten en cuenta:
 
 ### Ajustes, salud y vehículos
 
-- **«Mejorar a Vexa Pro»**
-- **«Instalar Vexa en el móvil»** / **«Instalar en iPhone / iPad»** / **«Cómo instalar la app»**
+- **«Instalar VEXA Free en el móvil»** / **«Instalar en iPhone / iPad»** / **«Cómo instalar la app»**
 - **«Persona»**
 - **«Mascota»**
 - **«Añadir»**
@@ -2146,7 +2158,8 @@ Para usar VEXA sin sorpresas, ten en cuenta:
 - **«Bloqueo con huella»**
 - **«Dispositivos y sesiones»**
 - **«Política de privacidad»**
-- **«Eliminar mi cuenta y mis datos»**
+- **«🗑️ Borrar todos los registros y datos»**
+- **«Sí, borrar todo»** / **«Cancelar, no borrar»**
 
 ### Copia y sincronización
 
