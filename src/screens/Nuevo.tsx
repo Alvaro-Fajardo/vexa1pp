@@ -253,7 +253,7 @@ export default function Nuevo({
   const guardar = async () => {
     if (pruebaExpirada && (!cita || pend.length > 0)) {
       setError(
-        'Tu período de prueba de 15 días ha finalizado. No puedes añadir más facturas ni documentos.'
+        'Tu período de prueba de 15 días ha finalizado. No puedes añadir más facturas ni documentos. Activa tu clave en Ajustes → 🔑 Activar VEXA Pro.'
       );
       return;
     }
@@ -423,7 +423,8 @@ export default function Nuevo({
           </div>
           <p style={{ margin: '6px 0 0', fontSize: 13 }}>
             La cámara, el escáner y la subida de nuevas facturas o documentos están cerrados.
-            {!cita && ' Solo puedes crear recordatorios o citas sin documentos adjuntos.'}
+            {!cita && ' Solo puedes crear recordatorios o citas sin documentos adjuntos.'} Para
+            seguir sin límite, activa tu clave en <b>Ajustes → 🔑 Activar VEXA Pro</b>.
           </p>
         </div>
       ) : (

@@ -351,7 +351,8 @@ export default function Ficha({
       {pruebaExpirada ? (
         <div className="aviso" style={{ marginTop: 8 }}>
           Tu prueba de 15 días ha finalizado. La cámara y la subida de nuevos documentos están
-          cerradas. Puedes seguir consultando o descargando los que ya guardaste.
+          cerradas. Puedes seguir consultando o descargando los que ya guardaste. Para seguir sin
+          límite, activa tu clave en <b>Ajustes → 🔑 Activar VEXA Pro</b>.
         </div>
       ) : (
         <>

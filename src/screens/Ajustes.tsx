@@ -31,6 +31,7 @@ import { CameraModal } from '../components/CameraModal';
 import { DialogModal } from '../components/DialogModal';
 import { DocViewerModal } from '../components/DocViewerModal';
 import { PWAInstallButton } from '../pwa/PWAComponents';
+import { LicenciaInfo } from '../licencia';
 import {
   DIAS_PRUEBA,
   DocMeta,
@@ -56,6 +57,8 @@ export default function Ajustes({
   escaneos,
   diasRestantes,
   pruebaExpirada,
+  licencia,
+  onActivarLicencia,
   registros,
   extras,
   miembrosExtra,
@@ -76,6 +79,8 @@ export default function Ajustes({
   escaneos: number;
   diasRestantes: number;
   pruebaExpirada: boolean;
+  licencia: LicenciaInfo | null;
+  onActivarLicencia: (clave: string) => Promise<LicenciaInfo | null>;
   registros: Registro[];
   extras: string[];
   miembrosExtra: string[];
@@ -95,6 +100,9 @@ export default function Ajustes({
 }) {
   const [aviso, setAviso] = useState<{ title: string; message: string } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [claveLicencia, setClaveLicencia] = useState('');
+  const [activando, setActivando] = useState(false);
+  const [errorLicencia, setErrorLicencia] = useState('');
   const [nuevoNombre, setNuevoNombre] = useState('');
   const [nuevoTipo, setNuevoTipo] = useState<TipoMiembro>('persona');
 
@@ -135,6 +143,33 @@ export default function Ajustes({
     vehiculosPerfiles,
     salarios,
   });
+
+  const activarConClave = async () => {
+    if (!claveLicencia.trim()) {
+      setErrorLicencia('Pega primero tu clave de activación en el cuadro grande.');
+      return;
+    }
+    setActivando(true);
+    setErrorLicencia('');
+    try {
+      const info = await onActivarLicencia(claveLicencia);
+      if (info) {
+        setClaveLicencia('');
+        setAviso({
+          title: '✅ VEXA Pro activado',
+          message: `Tu clave es válida (nº de serie ${info.serial}). Ya puedes usar VEXA sin límite de días en este dispositivo. Guarda tu clave: la necesitarás si cambias de móvil.`,
+        });
+      } else {
+        setErrorLicencia(
+          'Esa clave no es válida. Comprueba que la has pegado entera, sin que falte ningún trozo, y vuelve a intentarlo.'
+        );
+      }
+    } catch (e) {
+      setErrorLicencia(e instanceof Error ? e.message : 'No se pudo comprobar la clave.');
+    } finally {
+      setActivando(false);
+    }
+  };
 
   const [copiaOcupada, setCopiaOcupada] = useState(false);
   const [fechaUltimaCopia, setFechaUltimaCopia] = useState<string | null>(() => ultimaCopia());
@@ -355,26 +390,112 @@ export default function Ajustes({
   return (
     <>
       <h1 style={{ marginBottom: 0 }}>Ajustes</h1>
-      <div className="susc">
-        <div className="tx">
-          {pruebaExpirada
-            ? `Prueba gratuita de ${DIAS_PRUEBA} días finalizada (cámara y nuevas facturas cerradas)`
-            : `Prueba gratuita: ${
-                diasRestantes === 1 ? 'te queda 1 día pendiente' : `te quedan ${diasRestantes} días pendientes`
-              } de ${DIAS_PRUEBA} de uso gratis (${escaneos} escaneos)`}
-          <div className="prog">
-            <i
-              style={{
-                width: `${pct}%`,
-                background: pruebaExpirada ? 'var(--rojo)' : 'var(--azul)',
-              }}
-            />
+      {licencia ? (
+        <div
+          style={{
+            border: '2px solid #1a7f37',
+            background: '#e9f7ee',
+            borderRadius: 14,
+            padding: '14px 16px',
+            margin: '12px 0',
+          }}
+        >
+          <div style={{ fontSize: 19, fontWeight: 800, color: '#145c28' }}>
+            ✅ VEXA Pro activado
           </div>
+          <p style={{ margin: '6px 0 0', fontSize: 15, lineHeight: 1.45 }}>
+            Sin límite de días en este dispositivo. Nº de serie de tu clave:{' '}
+            <b>{licencia.serial}</b>. Guarda tu clave: la necesitarás si cambias de móvil.
+          </p>
         </div>
-        <button type="button" className="btn sec peq" onClick={pronto('Vexa Pro')}>
-          Mejorar a Vexa Pro
-        </button>
-      </div>
+      ) : (
+        <>
+          <div className="susc">
+            <div className="tx">
+              {pruebaExpirada
+                ? `Prueba gratuita de ${DIAS_PRUEBA} días finalizada (cámara y nuevas facturas cerradas)`
+                : `Prueba gratuita: ${
+                    diasRestantes === 1 ? 'te queda 1 día pendiente' : `te quedan ${diasRestantes} días pendientes`
+                  } de ${DIAS_PRUEBA} de uso gratis (${escaneos} escaneos)`}
+              <div className="prog">
+                <i
+                  style={{
+                    width: `${pct}%`,
+                    background: pruebaExpirada ? 'var(--rojo)' : 'var(--azul)',
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div
+            style={{
+              border: '2px solid var(--azul)',
+              background: '#f2f7ff',
+              borderRadius: 14,
+              padding: '14px 16px',
+              margin: '12px 0',
+            }}
+          >
+            <div style={{ fontSize: 19, fontWeight: 800 }}>🔑 Activar VEXA Pro</div>
+            <p style={{ margin: '6px 0 10px', fontSize: 15, lineHeight: 1.45 }}>
+              {pruebaExpirada
+                ? 'Tu prueba de 15 días ha terminado. '
+                : 'Puedes activarlo ahora o cuando termine tu prueba de 15 días. '}
+              Pega aquí la clave que te entregaron al comprar y toca el botón grande. Se activa
+              al momento, sin límite de días.
+            </p>
+            <label className="campo" style={{ marginBottom: 10 }}>
+              <span style={{ fontSize: 15, fontWeight: 700 }}>Tu clave de activación</span>
+              <textarea
+                value={claveLicencia}
+                onChange={(e) => setClaveLicencia(e.target.value)}
+                placeholder="VEXA-XXXX-XXXX-XXXX-…"
+                rows={3}
+                autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck={false}
+                aria-label="Tu clave de activación de VEXA Pro"
+                style={{
+                  width: '100%',
+                  fontSize: 16,
+                  fontFamily: 'ui-monospace, Menlo, Consolas, monospace',
+                  padding: '12px',
+                  borderRadius: 10,
+                  border: '1px solid var(--borde)',
+                  boxSizing: 'border-box',
+                  wordBreak: 'break-all',
+                }}
+              />
+            </label>
+            {errorLicencia && (
+              <div
+                role="alert"
+                style={{
+                  background: '#fdecea',
+                  color: 'var(--rojo)',
+                  borderRadius: 10,
+                  padding: '10px 12px',
+                  fontSize: 15,
+                  fontWeight: 600,
+                  marginBottom: 10,
+                }}
+              >
+                {errorLicencia}
+              </div>
+            )}
+            <button
+              type="button"
+              className="btn"
+              style={{ width: '100%', minHeight: 58, fontSize: 18, fontWeight: 800 }}
+              disabled={activando}
+              onClick={() => void activarConClave()}
+            >
+              {activando ? 'Comprobando tu clave…' : '🔑 Activar con mi clave'}
+            </button>
+          </div>
+        </>
+      )}
 
       <h2>Aplicación</h2>
       <div style={{ marginBottom: 8 }}>

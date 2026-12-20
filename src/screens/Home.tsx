@@ -10,12 +10,16 @@ export default function Home({
   abrirSOS,
   diasRestantes,
   pruebaExpirada,
+  licenciaActivada,
+  irAjustes,
 }: {
   registros: Registro[];
   abrir: (id: string) => void;
   abrirSOS: () => void;
   diasRestantes: number;
   pruebaExpirada: boolean;
+  licenciaActivada: boolean;
+  irAjustes: () => void;
 }) {
   const { isInstallable, isInstalled } = usePWAInstall();
   const h = hoy();
@@ -30,11 +34,13 @@ export default function Home({
         <div>
           <h1 className="grande">Vexa</h1>
           <p className="gris" style={{ margin: '2px 0 18px', fontSize: 14 }}>
-            {pruebaExpirada
-              ? 'Prueba gratuita de 15 días finalizada · Cámara y nuevas facturas cerradas'
-              : `Prueba gratuita: ${
-                  diasRestantes === 1 ? 'te queda 1 día pendiente' : `te quedan ${diasRestantes} días pendientes`
-                } de uso gratis`}
+            {licenciaActivada
+              ? '✅ VEXA Pro activado · Sin límite de días'
+              : pruebaExpirada
+                ? 'Prueba gratuita de 15 días finalizada · Cámara y nuevas facturas cerradas'
+                : `Prueba gratuita: ${
+                    diasRestantes === 1 ? 'te queda 1 día pendiente' : `te quedan ${diasRestantes} días pendientes`
+                  } de uso gratis`}
           </p>
         </div>
         <button
@@ -48,6 +54,16 @@ export default function Home({
           SOS
         </button>
       </div>
+      {pruebaExpirada && !licenciaActivada && (
+        <button
+          type="button"
+          className="btn"
+          style={{ marginBottom: 12, minHeight: 56, fontSize: 17 }}
+          onClick={irAjustes}
+        >
+          🔑 Activar VEXA Pro con mi clave
+        </button>
+      )}
       <Resumen titulo="Pendiente hasta fin de año" valor={eur(total)} />
       {!isInstalled && isInstallable && (
         <div style={{ marginTop: 12 }}>
