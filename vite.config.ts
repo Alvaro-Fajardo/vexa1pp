@@ -15,9 +15,9 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
           id: '/',
-          name: 'Vexa · Gastos y Documentos',
-          short_name: 'Vexa',
-          description: 'Control de gastos, citas familiares y escáner de facturas y documentos como PWA.',
+          name: 'VEXA Free · Gastos y Documentos',
+          short_name: 'VEXA Free',
+          description: 'VEXA Free: versión gratuita completa, sin límite de días. Gastos, citas, documentos, salud, vehículos y salario.',
           theme_color: '#0066ff',
           background_color: '#ffffff',
           display: 'standalone',
