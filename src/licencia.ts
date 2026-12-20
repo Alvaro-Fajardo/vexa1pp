@@ -31,6 +31,13 @@ export interface LicenciaInfo {
 export interface LicenciaGuardada {
   clave: string;
   activadaEn: string; // ISO
+  serial?: string;
+  // Última vez que Supabase confirmó que esta clave pertenece a este
+  // dispositivo. Sin este dato es una activación antigua, anterior al
+  // servidor, y la app intenta reclamarla al actualizar.
+  servidorVerificadoEn?: string; // ISO
+  servidorEstado?: string;
+  migracionDesde?: string; // ISO, solo para activaciones antiguas
 }
 
 function decodificarBase32(texto: string): Uint8Array | null {

@@ -18,6 +18,15 @@ import { DatosVexa, crearCopiaCompleta } from './copia';
 import { cargarConfigSync, subirCopiaSync } from './sincronizacion';
 import { OfflineIndicator } from './pwa/PWAComponents';
 import { LicenciaGuardada, LicenciaInfo, validarClave } from './licencia';
+import {
+  activarLicenciaEnServidor,
+  comprobarLicenciaEnServidor,
+  dentroDeGracia,
+  esActivacionValida,
+  liberarMiLicenciaEnServidor,
+  mensajeEstadoLicencia,
+  tocaComprobar,
+} from './licencia-servidor';
 import { SOSModal } from './components/SOSModal';
 import Login from './screens/Login';
 import Home from './screens/Home';
@@ -47,6 +56,7 @@ export default function App() {
   const [escaneos, setEscaneos] = useState(0);
   const [inicioPrueba, setInicioPrueba] = useState<number>(() => Date.now());
   const [licencia, setLicencia] = useState<LicenciaInfo | null>(null);
+  const [licenciaAviso, setLicenciaAviso] = useState('');
   const [extras, setExtras] = useState<string[]>([]);
   const [miembrosExtra, setMiembrosExtra] = useState<string[]>([]);
   const [vehiculosExtra, setVehiculosExtra] = useState<string[]>([]);
@@ -76,12 +86,65 @@ export default function App() {
       setVehiculosPerfiles(await cargar<Record<string, VehiculoPerfil>>('vehiculosPerfiles', {}));
       setFichasSalud(await cargar<Record<string, FichaSalud>>('fichasSalud', {}));
       setSalarios(await cargar<Record<string, SalarioPersona>>('salarios', {}));
-      // Licencia Pro: se vuelve a comprobar la firma de la clave guardada,
-      // no basta con un sí/no guardado en el dispositivo.
+      // Licencia Pro: firma local + reclamación en servidor para un solo
+      // dispositivo. Sin conexión se respeta la gracia de 30 días desde la
+      // última verificación buena. Las activaciones anteriores al servidor
+      // intentan reclamar la clave al actualizar, con la misma gracia de
+      // migración para no dejar fuera de golpe a quien ya pagó.
       const licGuardada = await cargar<LicenciaGuardada | null>('licenciaPro', null);
       if (licGuardada?.clave) {
         try {
-          setLicencia(await validarClave(licGuardada.clave));
+          const info = await validarClave(licGuardada.clave);
+          if (info) {
+            const ahora = new Date().toISOString();
+            const guardada: LicenciaGuardada = {
+              ...licGuardada,
+              serial: info.serial,
+              migracionDesde: licGuardada.servidorVerificadoEn
+                ? licGuardada.migracionDesde
+                : licGuardada.migracionDesde || ahora,
+            };
+            const enGracia =
+              dentroDeGracia(guardada.servidorVerificadoEn) ||
+              (!guardada.servidorVerificadoEn && dentroDeGracia(guardada.migracionDesde));
+            if (enGracia) setLicencia(info);
+            else {
+              setLicenciaAviso(
+                'Conéctate a internet para comprobar tu clave de VEXA Pro en este dispositivo.'
+              );
+            }
+            await guardar<LicenciaGuardada>('licenciaPro', guardada);
+
+            if (!guardada.servidorVerificadoEn || tocaComprobar(guardada.servidorVerificadoEn)) {
+              const respuesta = guardada.servidorVerificadoEn
+                ? await comprobarLicenciaEnServidor(guardada.clave, info)
+                : await activarLicenciaEnServidor(guardada.clave, info);
+              if (esActivacionValida(respuesta.estado)) {
+                await guardar<LicenciaGuardada>('licenciaPro', {
+                  ...guardada,
+                  servidorVerificadoEn: respuesta.verificada_en || ahora,
+                  servidorEstado: respuesta.estado,
+                });
+                setLicencia(info);
+                setLicenciaAviso('');
+              } else if (
+                respuesta.estado === 'ocupada' ||
+                respuesta.estado === 'revocada' ||
+                respuesta.estado === 'liberada' ||
+                respuesta.estado === 'no_registrada' ||
+                respuesta.estado === 'clave_no_valida'
+              ) {
+                await guardar<LicenciaGuardada>('licenciaPro', {
+                  ...guardada,
+                  servidorEstado: respuesta.estado,
+                });
+                setLicencia(null);
+                setLicenciaAviso(mensajeEstadoLicencia(respuesta));
+              } else if (!enGracia) {
+                setLicenciaAviso(mensajeEstadoLicencia(respuesta));
+              }
+            }
+          }
         } catch {
           setLicencia(null);
         }
@@ -143,14 +206,36 @@ export default function App() {
 
   const activarLicencia = async (clave: string): Promise<LicenciaInfo | null> => {
     const info = await validarClave(clave);
-    if (info) {
-      await guardar<LicenciaGuardada>('licenciaPro', {
-        clave: clave.trim(),
-        activadaEn: new Date().toISOString(),
-      });
-      setLicencia(info);
+    if (!info) return null;
+    const respuesta = await activarLicenciaEnServidor(clave, info);
+    if (!esActivacionValida(respuesta.estado)) {
+      throw new Error(mensajeEstadoLicencia(respuesta));
     }
+    const ahora = new Date().toISOString();
+    await guardar<LicenciaGuardada>('licenciaPro', {
+      clave: clave.trim(),
+      activadaEn: respuesta.activada_en || ahora,
+      serial: info.serial,
+      servidorVerificadoEn: respuesta.verificada_en || ahora,
+      servidorEstado: respuesta.estado,
+    });
+    setLicencia(info);
+    setLicenciaAviso('');
     return info;
+  };
+
+  const liberarLicencia = async (): Promise<void> => {
+    const guardada = await cargar<LicenciaGuardada | null>('licenciaPro', null);
+    if (!guardada?.clave) throw new Error('No hay ninguna clave activada en este dispositivo.');
+    const info = await validarClave(guardada.clave);
+    if (!info) throw new Error('La clave guardada ya no es válida.');
+    const respuesta = await liberarMiLicenciaEnServidor(guardada.clave, info);
+    if (respuesta.estado !== 'liberada') {
+      throw new Error(mensajeEstadoLicencia(respuesta));
+    }
+    await guardar<LicenciaGuardada | null>('licenciaPro', null);
+    setLicencia(null);
+    setLicenciaAviso('');
   };
 
   const abrir = (id: string) => setPantalla({ tipo: 'ficha', id });
@@ -429,7 +514,9 @@ export default function App() {
             diasRestantes={diasRestantes}
             pruebaExpirada={pruebaExpirada}
             licencia={licencia}
+            licenciaAviso={licenciaAviso}
             onActivarLicencia={activarLicencia}
+            onLiberarLicencia={liberarLicencia}
             registros={registros}
             extras={extras}
             miembrosExtra={miembrosExtra}

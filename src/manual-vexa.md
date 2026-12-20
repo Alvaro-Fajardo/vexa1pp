@@ -163,14 +163,20 @@ Cuando la prueba termina:
 
 ### 2.6 Activar VEXA Pro con tu clave
 
-Si compras VEXA, te entregan una clave larga que empieza por **VEXA-**. Puedes activarla durante la prueba o cuando termine:
+Si compras VEXA, te entregan una clave larga que empieza por **VEXA-**. Cada clave sirve para **un solo móvil**. Puedes activarla durante la prueba o cuando termine:
 
 1. Toca **«Ajustes»** en la barra inferior.
 2. En **«🔑 Activar VEXA Pro»**, pega la clave entera en el cuadro grande **«Tu clave de activación»**.
-3. Toca el botón grande **«🔑 Activar con mi clave»**.
+3. Con internet activado, toca el botón grande **«🔑 Activar con mi clave»**.
 4. Si la clave es válida, verás **«✅ VEXA Pro activado»** y la cámara, el escáner y las nuevas facturas quedan abiertos sin límite de días.
 
-Guarda tu clave en un sitio seguro: la necesitarás si cambias de móvil, porque la activación es de cada dispositivo y la clave no viaja en la copia de seguridad. Si la clave no vale, comprueba que la has pegado entera, sin que falte ningún trozo.
+Si la misma clave se pega en otro móvil, VEXA avisará de que ya está activada en otro dispositivo.
+
+Guarda tu clave en un sitio seguro. La activación no viaja en la copia de seguridad. Si cambias de móvil, en el móvil viejo entra en **Ajustes** y toca **«Liberar esta clave de este móvil»**; después actívala en el nuevo. Si ya no tienes el móvil viejo, pide a quien te entregó la clave que te la libere.
+
+Después de activarla, VEXA comprueba la clave de vez en cuando. Sin internet, la activación sigue funcionando durante 30 días desde la última comprobación; pasado ese tiempo, hay que conectarse una vez para confirmarla.
+
+Si la clave no vale, comprueba que la has pegado entera, sin que falte ningún trozo.
 
 En la versión revisada, la foto de recibo de la pestaña **Salario** y la foto de caja/receta de la ficha de salud no están bloqueadas por el fin de la prueba. Esto describe el comportamiento actual, no una promesa para versiones futuras.
 
