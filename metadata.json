@@ -1,6 +1,6 @@
 {
-  "name": "VEXA Free",
-  "description": "VEXA Free: versión gratuita completa, sin límite de días. Gastos, citas, documentos, salud, vehículos y salario.",
+  "name": "Vexa",
+  "description": "Control de gastos, citas familiares y escáner de facturas y documentos como PWA.",
   "requestFramePermissions": ["camera"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
