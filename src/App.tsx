@@ -17,6 +17,7 @@ import { borrarDoc, borrarTodosLosDocs } from './archivos';
 import { DatosVexa, crearCopiaCompleta } from './copia';
 import { cargarConfigSync, subirCopiaSync } from './sincronizacion';
 import { OfflineIndicator } from './pwa/PWAComponents';
+import { LicenciaGuardada, LicenciaInfo, validarClave } from './licencia';
 import { SOSModal } from './components/SOSModal';
 import Login from './screens/Login';
 import Home from './screens/Home';
@@ -45,6 +46,7 @@ export default function App() {
   const [registros, setRegistros] = useState<Registro[]>([]);
   const [escaneos, setEscaneos] = useState(0);
   const [inicioPrueba, setInicioPrueba] = useState<number>(() => Date.now());
+  const [licencia, setLicencia] = useState<LicenciaInfo | null>(null);
   const [extras, setExtras] = useState<string[]>([]);
   const [miembrosExtra, setMiembrosExtra] = useState<string[]>([]);
   const [vehiculosExtra, setVehiculosExtra] = useState<string[]>([]);
@@ -74,6 +76,16 @@ export default function App() {
       setVehiculosPerfiles(await cargar<Record<string, VehiculoPerfil>>('vehiculosPerfiles', {}));
       setFichasSalud(await cargar<Record<string, FichaSalud>>('fichasSalud', {}));
       setSalarios(await cargar<Record<string, SalarioPersona>>('salarios', {}));
+      // Licencia Pro: se vuelve a comprobar la firma de la clave guardada,
+      // no basta con un sí/no guardado en el dispositivo.
+      const licGuardada = await cargar<LicenciaGuardada | null>('licenciaPro', null);
+      if (licGuardada?.clave) {
+        try {
+          setLicencia(await validarClave(licGuardada.clave));
+        } catch {
+          setLicencia(null);
+        }
+      }
       setListo(true);
     })();
   }, []);
@@ -125,7 +137,21 @@ export default function App() {
     };
   }, []);
 
-  const { diasRestantes, expirada: pruebaExpirada } = estadoPrueba(inicioPrueba, ahoraMs);
+  const { diasRestantes, expirada: pruebaTerminada } = estadoPrueba(inicioPrueba, ahoraMs);
+  // Con la clave Pro activada no hay límite de días: nada queda cerrado.
+  const pruebaExpirada = pruebaTerminada && !licencia;
+
+  const activarLicencia = async (clave: string): Promise<LicenciaInfo | null> => {
+    const info = await validarClave(clave);
+    if (info) {
+      await guardar<LicenciaGuardada>('licenciaPro', {
+        clave: clave.trim(),
+        activadaEn: new Date().toISOString(),
+      });
+      setLicencia(info);
+    }
+    return info;
+  };
 
   const abrir = (id: string) => setPantalla({ tipo: 'ficha', id });
   const nuevo = () => setPantalla({ tipo: 'nuevo' });
@@ -289,7 +315,8 @@ export default function App() {
     setSalarios({});
     setRegistros([]);
     setEscaneos(0);
-    setInicioPrueba(Date.now());
+    // Ni la prueba ni la licencia Pro se reinician al borrar los datos:
+    // la prueba no vuelve a empezar y quien pagó no pierde su activación.
     setEntrado(false);
     setTab('inicio');
     setPantalla(null);
@@ -370,6 +397,8 @@ export default function App() {
             abrirSOS={() => abrirSOS()}
             diasRestantes={diasRestantes}
             pruebaExpirada={pruebaExpirada}
+            licenciaActivada={!!licencia}
+            irAjustes={() => setTab('ajustes')}
           />
         )}
         {tab === 'calendario' && <Calendario registros={registros} abrir={abrir} />}
@@ -399,6 +428,8 @@ export default function App() {
             escaneos={escaneos}
             diasRestantes={diasRestantes}
             pruebaExpirada={pruebaExpirada}
+            licencia={licencia}
+            onActivarLicencia={activarLicencia}
             registros={registros}
             extras={extras}
             miembrosExtra={miembrosExtra}

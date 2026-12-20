@@ -65,7 +65,7 @@ VEXA reúne en un solo sitio:
 - No envía avisos automáticos por sí sola cuando la aplicación está cerrada. Para que el móvil avise hay que descargar el archivo de calendario `.ics` de cada registro y abrirlo/guardarlo en el calendario del teléfono.
 - No paga facturas ni se conecta con el banco.
 - La pantalla inicial de acceso es, en la versión revisada, una **demostración**: no comprueba de verdad el correo, la passkey ni el código de dos pasos.
-- El botón **«Mejorar a Vexa Pro»** muestra de momento «disponible próximamente».
+- El pago no se hace dentro de la app: VEXA Pro se activa con la clave que te entreguen al comprar (ver 2.5).
 - Las filas **«Passkey»**, **«Verificación en 2 pasos»**, **«Bloqueo con huella»** y **«Dispositivos y sesiones»** de Ajustes tampoco activan todavía esas funciones, aunque las tres primeras pongan «Activada» o «Activado».
 
 ---
@@ -159,11 +159,22 @@ Cuando la prueba termina:
 - Se pueden seguir consultando y descargando los documentos ya guardados.
 - Se pueden crear citas o recordatorios sin documentos adjuntos.
 - No se pueden crear nuevos gastos/facturas desde Nuevo registro.
-- El botón **«Mejorar a Vexa Pro»** todavía no abre un pago real; muestra que estará disponible próximamente.
+- Para seguir sin límite, activa **VEXA Pro** con tu clave de compra (ver abajo).
+
+### 2.6 Activar VEXA Pro con tu clave
+
+Si compras VEXA, te entregan una clave larga que empieza por **VEXA-**. Puedes activarla durante la prueba o cuando termine:
+
+1. Toca **«Ajustes»** en la barra inferior.
+2. En **«🔑 Activar VEXA Pro»**, pega la clave entera en el cuadro grande **«Tu clave de activación»**.
+3. Toca el botón grande **«🔑 Activar con mi clave»**.
+4. Si la clave es válida, verás **«✅ VEXA Pro activado»** y la cámara, el escáner y las nuevas facturas quedan abiertos sin límite de días.
+
+Guarda tu clave en un sitio seguro: la necesitarás si cambias de móvil, porque la activación es de cada dispositivo y la clave no viaja en la copia de seguridad. Si la clave no vale, comprueba que la has pegado entera, sin que falte ningún trozo.
 
 En la versión revisada, la foto de recibo de la pestaña **Salario** y la foto de caja/receta de la ficha de salud no están bloqueadas por el fin de la prueba. Esto describe el comportamiento actual, no una promesa para versiones futuras.
 
-### 2.6 Sin conexión
+### 2.7 Sin conexión
 
 Si no hay internet, puede aparecer arriba el aviso:
 
@@ -240,7 +251,7 @@ Toca **«Inicio»** en la barra inferior.
 Arriba:
 
 - **«Vexa»**
-- Los días de prueba que quedan o el aviso de prueba finalizada.
+- Los días de prueba que quedan, el aviso de prueba finalizada o **«✅ VEXA Pro activado»**.
 - Botón rojo **«SOS»**, arriba a la derecha.
 
 Debajo:
@@ -630,7 +641,7 @@ Debajo de Documentos hay dos botones:
 
 Elige foto o PDF. La foto se reduce para ocupar menos espacio y queda adjunta al registro.
 
-Si la prueba de 15 días terminó, estos botones se sustituyen por un aviso y no se pueden subir documentos nuevos a registros. Los ya guardados se pueden seguir abriendo y descargando.
+Si la prueba de 15 días terminó y no has activado VEXA Pro, estos botones se sustituyen por un aviso y no se pueden subir documentos nuevos a registros. Los ya guardados se pueden seguir abriendo y descargando. Activa tu clave en **Ajustes → 🔑 Activar VEXA Pro** para reabrirlos.
 
 ### 7.5 Quitar un documento
 
@@ -1371,7 +1382,7 @@ Al final toca **«‹ Volver a Salario»**.
 
 Toca **«Ajustes»** en la barra inferior.
 
-Arriba se ve el estado de la prueba y **«Mejorar a Vexa Pro»**. Después, **«Aplicación»** puede mostrar el botón de instalación.
+Arriba se ve el estado de la prueba y el cuadro **«🔑 Activar VEXA Pro»** para pegar tu clave de compra (o **«✅ VEXA Pro activado»** si ya la activaste). Después, **«Aplicación»** puede mostrar el botón de instalación.
 
 ### 15.1 Añadir una persona o mascota
 
@@ -1756,7 +1767,7 @@ En **Ajustes → Mis datos** está:
 2. Lee el aviso **«Eliminar datos»**.
 3. Toca **«Eliminar todo»** para confirmar o **«Cancelar»** para salir.
 
-Se borran registros, fichas médicas, vehículos, salario/autónomo y documentos guardados en ese dispositivo. También se reinicia la prueba y vuelve a la pantalla de entrada.
+Se borran registros, fichas médicas, vehículos, salario/autónomo y documentos guardados en ese dispositivo y vuelve a la pantalla de entrada. La prueba **no** vuelve a empezar y, si activaste VEXA Pro, tu activación se conserva en ese dispositivo.
 
 No borra automáticamente:
 
@@ -1958,7 +1969,7 @@ Revisa:
 
 ### No puedo adjuntar documentos nuevos
 
-Probablemente terminó la prueba de 15 días. En registros, cámara y subida de documentos quedan cerradas. Puedes consultar/descargar los existentes y crear citas sin adjuntos. La foto de recibo de Salario y la de caja/receta en Ajustes siguen disponibles en la versión revisada.
+Probablemente terminó la prueba de 15 días y no has activado VEXA Pro. En registros, cámara y subida de documentos quedan cerradas. Puedes consultar/descargar los existentes, crear citas sin adjuntos y activar tu clave en **Ajustes → 🔑 Activar VEXA Pro**. La foto de recibo de Salario y la de caja/receta en Ajustes siguen disponibles en la versión revisada.
 
 ### La copia no se descarga o no la encuentro
 
@@ -2004,7 +2015,7 @@ Para usar VEXA sin sorpresas, ten en cuenta:
 
 1. **Acceso inicial de demostración:** correo, passkey y código no se comprueban de verdad.
 2. **Sin avisos push propios:** las alarmas dependen del archivo `.ics` guardado en el calendario del móvil.
-3. **Prueba de 15 días:** al terminar se cierran cámara/escáner y nuevas facturas/documentos en registros; Vexa Pro aún no está disponible.
+3. **Prueba de 15 días:** al terminar se cierran cámara/escáner y nuevas facturas/documentos en registros hasta activar VEXA Pro con la clave de compra en Ajustes. La activación es por dispositivo y la clave no viaja en la copia de seguridad.
 4. **Edición limitada de registros:** no se puede cambiar concepto, importe, fecha, hora o categoría desde la ficha.
 5. **OCR solo en fotos de gasto:** no lee PDF ni fotos de citas; puede equivocarse y hay que revisar.
 6. **Repeticiones:** mensual crea 12 conjuntos en total y anual crea el actual más el del año siguiente; documentos solo en el primero.
@@ -2013,7 +2024,7 @@ Para usar VEXA sin sorpresas, ten en cuenta:
 9. **Importe real de autónomo:** se guarda y muestra neto real, pero no alimenta la estimación.
 10. **Sincronización por copia completa:** no fusiona cambios simultáneos; la última subida gana.
 11. **Copia sin contraseña:** el archivo `.json` contiene datos sensibles y debe guardarse en sitio seguro.
-12. **Botones de seguridad/Pro:** Passkey, 2 pasos, huella, dispositivos y Vexa Pro son de momento informativos o «próximamente».
+12. **Botones de seguridad:** Passkey, 2 pasos, huella y dispositivos son de momento informativos o «próximamente». La activación de VEXA Pro con clave sí funciona.
 13. **Borrados directos en Salario/Ajustes:** quitar gasto, cuota, reserva, ingreso, foto de recibo, persona o vehículo no pide confirmación.
 14. **Totales de registros redondeados:** en Inicio, Calendario y Registros los importes de gastos se muestran en euros sin céntimos; en Salario sí se muestran con céntimos.
 
@@ -2128,7 +2139,7 @@ Para usar VEXA sin sorpresas, ten en cuenta:
 
 ### Ajustes, salud y vehículos
 
-- **«Mejorar a Vexa Pro»**
+- **«🔑 Activar con mi clave»** (en Ajustes, cuadro «🔑 Activar VEXA Pro»)
 - **«Instalar Vexa en el móvil»** / **«Instalar en iPhone / iPad»** / **«Cómo instalar la app»**
 - **«Persona»**
 - **«Mascota»**
