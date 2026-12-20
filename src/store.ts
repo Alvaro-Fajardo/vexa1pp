@@ -231,7 +231,22 @@ export const MESES = [
   'Diciembre',
 ];
 
-// VEXA Free es gratuita completa, sin límite de días ni funciones cerradas por fecha.
+export const DIAS_PRUEBA = 15;
+const MS_DIA = 24 * 60 * 60 * 1000;
+
+function inicioDiaLocal(ms: number): number {
+  const d = new Date(ms);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+
+export function estadoPrueba(inicioMs: number, ahoraMs = Date.now()) {
+  const inicioDia = inicioDiaLocal(inicioMs);
+  const hoyDia = inicioDiaLocal(ahoraMs);
+  const diasTranscurridos = Math.max(0, Math.round((hoyDia - inicioDia) / MS_DIA));
+  const diasRestantes = Math.max(0, DIAS_PRUEBA - diasTranscurridos);
+  const expirada = diasTranscurridos >= DIAS_PRUEBA;
+  return { diasTranscurridos, diasRestantes, expirada };
+}
 
 export const CATS_GASTO = ['Vehículos', 'Hogar', 'Seguros', 'Ocio', 'Salud', 'Colegio', 'Mascotas'];
 export const CATS_CITA = ['Salud', 'Vehículos', 'Colegio', 'Mascotas', 'Trámites'];

@@ -7,6 +7,7 @@ import {
   SalarioPersona,
   VehiculoPerfil,
   cargar,
+  estadoPrueba,
   eur,
   fechaTxt,
   guardar,
@@ -14,7 +15,7 @@ import {
 import { descargarAlarmaICS, etiquetaAlarmaMovil } from './ics';
 import { borrarDoc, borrarTodosLosDocs } from './archivos';
 import { DatosVexa, crearCopiaCompleta } from './copia';
-import { cargarConfigSync, cerrarSesionSync, subirCopiaSync } from './sincronizacion';
+import { cargarConfigSync, subirCopiaSync } from './sincronizacion';
 import { OfflineIndicator } from './pwa/PWAComponents';
 import { SOSModal } from './components/SOSModal';
 import Login from './screens/Login';
@@ -43,6 +44,7 @@ export default function App() {
   const [listo, setListo] = useState(false);
   const [registros, setRegistros] = useState<Registro[]>([]);
   const [escaneos, setEscaneos] = useState(0);
+  const [inicioPrueba, setInicioPrueba] = useState<number>(() => Date.now());
   const [extras, setExtras] = useState<string[]>([]);
   const [miembrosExtra, setMiembrosExtra] = useState<string[]>([]);
   const [vehiculosExtra, setVehiculosExtra] = useState<string[]>([]);
@@ -54,6 +56,7 @@ export default function App() {
   const [pantalla, setPantalla] = useState<PantallaState>(null);
   const [sosOpen, setSosOpen] = useState(false);
   const [sosMiembro, setSosMiembro] = useState<string | null>(null);
+  const [ahoraMs, setAhoraMs] = useState<number>(() => Date.now());
   const [recienGuardados, setRecienGuardados] = useState<Registro[] | null>(null);
   const [alarmaGuardadaIds, setAlarmaGuardadaIds] = useState<string[]>([]);
 
@@ -62,13 +65,8 @@ export default function App() {
     (async () => {
       setRegistros(await cargar<Registro[]>('registros', EJEMPLOS));
       setEscaneos(await cargar<number>('escaneos', 0));
-      // Limpieza de la antigua prueba de 15 días: ya no hay límite.
-      try {
-        localStorage.removeItem('CapacitorStorage.inicioPrueba');
-        localStorage.removeItem('inicioPrueba');
-      } catch {
-        /* sin almacenamiento */
-      }
+      const inicioGuardado = await cargar<number | null>('inicioPrueba', null);
+      setInicioPrueba(inicioGuardado ?? Date.now());
       setEntrado(await cargar<boolean>('entrado', false));
       setExtras(await cargar<string[]>('categorias', []));
       setMiembrosExtra(await cargar<string[]>('miembros', []));
@@ -87,6 +85,9 @@ export default function App() {
   useEffect(() => {
     if (listo) void guardar('escaneos', escaneos);
   }, [escaneos, listo]);
+  useEffect(() => {
+    if (listo) void guardar('inicioPrueba', inicioPrueba);
+  }, [inicioPrueba, listo]);
   useEffect(() => {
     if (listo) void guardar('entrado', entrado);
   }, [entrado, listo]);
@@ -109,6 +110,22 @@ export default function App() {
     if (listo) void guardar('salarios', salarios);
   }, [salarios, listo]);
 
+  useEffect(() => {
+    const actualizarHora = () => setAhoraMs(Date.now());
+    const alCambiarVisibilidad = () => {
+      if (document.visibilityState === 'visible') actualizarHora();
+    };
+    const timer = window.setInterval(actualizarHora, 60 * 1000);
+    window.addEventListener('focus', actualizarHora);
+    document.addEventListener('visibilitychange', alCambiarVisibilidad);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', actualizarHora);
+      document.removeEventListener('visibilitychange', alCambiarVisibilidad);
+    };
+  }, []);
+
+  const { diasRestantes, expirada: pruebaExpirada } = estadoPrueba(inicioPrueba, ahoraMs);
 
   const abrir = (id: string) => setPantalla({ tipo: 'ficha', id });
   const nuevo = () => setPantalla({ tipo: 'nuevo' });
@@ -261,11 +278,6 @@ export default function App() {
   }, [listo, entrado, registros, escaneos, extras, miembrosExtra, fichasSalud, vehiculosExtra, vehiculosPerfiles, salarios]);
 
   const borrarTodo = () => {
-    // Desconecta la sincronización SOLO en este dispositivo antes de vaciar:
-    // así la copia vacía no se sube sola y no sobrescribe la copia de la nube.
-    // La cuenta y la copia en la nube quedan intactas; se puede volver a
-    // conectar y bajarla cuando se quiera.
-    cerrarSesionSync();
     registros.forEach((r) => (r.docs || []).forEach((d) => void borrarDoc(d)));
     Object.values(fichasSalud).forEach((f) => (f.docs || []).forEach((d) => void borrarDoc(d)));
     void borrarTodosLosDocs();
@@ -277,6 +289,7 @@ export default function App() {
     setSalarios({});
     setRegistros([]);
     setEscaneos(0);
+    setInicioPrueba(Date.now());
     setEntrado(false);
     setTab('inicio');
     setPantalla(null);
@@ -311,6 +324,8 @@ export default function App() {
           onNuevoVehiculo={nuevoVehiculo}
           onActualizarVehiculoPerfil={actualizarVehiculoPerfil}
           usarEscaneo={() => setEscaneos((e) => e + 1)}
+          pruebaExpirada={pruebaExpirada}
+          diasRestantes={diasRestantes}
           onGuardar={anadir}
           onCancelar={cerrar}
         />
@@ -330,6 +345,7 @@ export default function App() {
             onNuevoMiembro={nuevoMiembro}
             vehiculosExtra={vehiculosExtra}
             onNuevoVehiculo={nuevoVehiculo}
+            pruebaExpirada={pruebaExpirada}
             onVolver={cerrar}
             onPagar={marcarPagado}
             onReabrir={(id) => marcarPendiente(id, true)}
@@ -352,19 +368,17 @@ export default function App() {
             registros={registros}
             abrir={abrir}
             abrirSOS={() => abrirSOS()}
-            onBorrarRegistro={eliminar}
+            diasRestantes={diasRestantes}
+            pruebaExpirada={pruebaExpirada}
           />
         )}
-        {tab === 'calendario' && (
-          <Calendario registros={registros} abrir={abrir} onBorrarRegistro={eliminar} />
-        )}
+        {tab === 'calendario' && <Calendario registros={registros} abrir={abrir} />}
         {tab === 'registros' && (
           <Registros
             registros={registros}
             abrir={abrir}
             nuevo={nuevo}
             onReabrir={(id) => marcarPendiente(id, false)}
-            onBorrarRegistro={eliminar}
             extras={extras}
             miembrosExtra={miembrosExtra}
             fichasSalud={fichasSalud}
@@ -383,6 +397,8 @@ export default function App() {
         {tab === 'ajustes' && (
           <Ajustes
             escaneos={escaneos}
+            diasRestantes={diasRestantes}
+            pruebaExpirada={pruebaExpirada}
             registros={registros}
             extras={extras}
             miembrosExtra={miembrosExtra}
