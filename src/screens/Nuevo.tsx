@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Camera, FileUp, Wrench } from 'lucide-react';
+import { Camera, FileUp, Lock, Wrench } from 'lucide-react';
 import { Campo, Lista, Segmentado } from '../components';
 import { CameraModal } from '../components/CameraModal';
 import SelectorFechas from '../SelectorFechas';
@@ -45,6 +45,8 @@ export default function Nuevo({
   onNuevoVehiculo,
   onActualizarVehiculoPerfil,
   usarEscaneo,
+  pruebaExpirada,
+  diasRestantes,
   onGuardar,
   onCancelar,
 }: {
@@ -57,6 +59,8 @@ export default function Nuevo({
   onNuevoVehiculo: (n: string) => void;
   onActualizarVehiculoPerfil: (nombre: string, patch: Partial<VehiculoPerfil>) => void;
   usarEscaneo: () => void;
+  pruebaExpirada: boolean;
+  diasRestantes: number;
   onGuardar: (nuevos: Registro[]) => void;
   onCancelar: () => void;
 }) {
@@ -194,7 +198,7 @@ export default function Nuevo({
 
   // Procesa una foto o archivo: lo adjunta y, si es una foto de una factura, lee sus datos con OCR.
   const procesar = async (file: File | undefined, leer: boolean) => {
-    if (!file) return;
+    if (!file || pruebaExpirada) return;
     setError('');
     setAviso('');
     const esImg = file.type.startsWith('image/');
@@ -247,6 +251,12 @@ export default function Nuevo({
   };
 
   const guardar = async () => {
+    if (pruebaExpirada && (!cita || pend.length > 0)) {
+      setError(
+        'Tu período de prueba de 15 días ha finalizado. No puedes añadir más facturas ni documentos.'
+      );
+      return;
+    }
     if (!concepto.trim()) {
       setError('Escribe un concepto.');
       return;
@@ -388,6 +398,8 @@ export default function Nuevo({
     void procesar(f, !cita);
   };
 
+  const bloqueadoFacturaODoc = pruebaExpirada;
+
   return (
     <div className="app">
       <button type="button" className="volver" onClick={onCancelar}>
@@ -403,9 +415,26 @@ export default function Nuevo({
         onChange={cambiarTipo}
       />
 
-      <p className="gris pequeno" style={{ margin: '0 0 10px' }}>
-        VEXA Free: cámara, escáner y documentos sin límite de días.
-      </p>
+      {pruebaExpirada ? (
+        <div className="aviso" style={{ background: '#fdecea', color: 'var(--rojo)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
+            <Lock size={16} />
+            Período de prueba de 15 días finalizado
+          </div>
+          <p style={{ margin: '6px 0 0', fontSize: 13 }}>
+            La cámara, el escáner y la subida de nuevas facturas o documentos están cerrados.
+            {!cita && ' Solo puedes crear recordatorios o citas sin documentos adjuntos.'}
+          </p>
+        </div>
+      ) : (
+        <p className="gris pequeno" style={{ margin: '0 0 10px' }}>
+          Uso gratuito ilimitado:{' '}
+          {diasRestantes === 1
+            ? 'te queda 1 día pendiente'
+            : `te quedan ${diasRestantes} días pendientes`}
+          .
+        </p>
+      )}
 
       <input
         ref={archRef}
@@ -418,7 +447,7 @@ export default function Nuevo({
         type="button"
         className={'btn' + (cita ? ' sec' : '')}
         style={{ marginTop: 0 }}
-        disabled={!!ocr}
+        disabled={!!ocr || bloqueadoFacturaODoc}
         onClick={() => setCamOpen(true)}
       >
         <Camera size={18} />
@@ -428,7 +457,7 @@ export default function Nuevo({
         type="button"
         className="btn sec"
         style={{ marginTop: 8, marginBottom: 16 }}
-        disabled={!!ocr}
+        disabled={!!ocr || bloqueadoFacturaODoc}
         onClick={() => archRef.current?.click()}
       >
         <FileUp size={18} />
@@ -453,7 +482,8 @@ export default function Nuevo({
           value={concepto}
           onChange={(e) => setConcepto(e.target.value)}
           placeholder={cita ? 'Ej. Vacuna gripe o cita ITV' : 'Ej. Cambio de aceite y filtros'}
-          />
+          disabled={pruebaExpirada && !cita}
+        />
       </Campo>
       <Campo label="Categoría">
         <Lista valor={creando ? NUEVA : cat} opciones={opcionesCat} onChange={elegirCat} />
@@ -492,6 +522,7 @@ export default function Nuevo({
             placeholder="0,00"
             value={importe}
             onChange={(e) => setImporte(e.target.value)}
+            disabled={pruebaExpirada}
           />
         </Campo>
       )}
@@ -661,14 +692,14 @@ export default function Nuevo({
       <button
         type="button"
         className="btn"
-        disabled={guardando || !!ocr}
+        disabled={guardando || !!ocr || (pruebaExpirada && !cita)}
         onClick={guardar}
       >
         {guardando ? 'Guardando…' : 'Guardar'}
       </button>
 
       <CameraModal
-        open={camOpen}
+        open={camOpen && !pruebaExpirada}
         title={cita ? 'Fotografiar informe o receta' : 'Escanear factura'}
         onCapture={(file) => {
           setCamOpen(false);

@@ -5,11 +5,9 @@ import { MESES, Registro, eur, hoy, iso, parse, suma } from '../store';
 export default function Calendario({
   registros,
   abrir,
-  onBorrarRegistro,
 }: {
   registros: Registro[];
   abrir: (id: string) => void;
-  onBorrarRegistro: (id: string) => void;
 }) {
   const p = parse(hoy());
   const [mes, setMes] = useState({ y: p.y, m: p.m });
@@ -172,7 +170,7 @@ export default function Calendario({
       </div>
       <div style={{ height: 12 }} />
       {delDia.map((r) => (
-        <Tile key={r.id} g={r} onClick={abrir} onBorrar={onBorrarRegistro} />
+        <Tile key={r.id} g={r} onClick={abrir} />
       ))}
       <p className="gris" style={{ fontSize: 14 }}>
         Total previsto en {MESES[mes.m - 1].toLowerCase()}:{' '}

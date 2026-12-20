@@ -8,12 +8,14 @@ export default function Home({
   registros,
   abrir,
   abrirSOS,
-  onBorrarRegistro,
+  diasRestantes,
+  pruebaExpirada,
 }: {
   registros: Registro[];
   abrir: (id: string) => void;
   abrirSOS: () => void;
-  onBorrarRegistro: (id: string) => void;
+  diasRestantes: number;
+  pruebaExpirada: boolean;
 }) {
   const { isInstallable, isInstalled } = usePWAInstall();
   const h = hoy();
@@ -26,9 +28,13 @@ export default function Home({
     <>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
         <div>
-          <h1 className="grande">VEXA Free</h1>
+          <h1 className="grande">Vexa</h1>
           <p className="gris" style={{ margin: '2px 0 18px', fontSize: 14 }}>
-            Sin límite de días · Todas las funciones abiertas
+            {pruebaExpirada
+              ? 'Prueba gratuita de 15 días finalizada · Cámara y nuevas facturas cerradas'
+              : `Prueba gratuita: ${
+                  diasRestantes === 1 ? 'te queda 1 día pendiente' : `te quedan ${diasRestantes} días pendientes`
+                } de uso gratis`}
           </p>
         </div>
         <button
@@ -51,7 +57,7 @@ export default function Home({
       <h2>Próximos vencimientos</h2>
       {pendientes.length === 0 && <p className="gris">No tienes nada pendiente.</p>}
       {pendientes.slice(0, 4).map((r) => (
-        <Tile key={r.id} g={r} onClick={abrir} onBorrar={onBorrarRegistro} />
+        <Tile key={r.id} g={r} onClick={abrir} />
       ))}
     </>
   );

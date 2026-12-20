@@ -590,7 +590,7 @@ export default function Salario({
       <h1>💶 Salario</h1>
       <p className="gris" style={{ marginTop: 0 }}>
         Pon el salario de cada persona, sus gastos fijos, las cuotas de compras y lo que quiera
-        reservar. VEXA Free resta todo y te dice cuánto queda para gastar en el mes.
+        reservar. VEXA resta todo y te dice cuánto queda para gastar en el mes.
       </p>
 
       <Campo label="Persona">
@@ -697,7 +697,7 @@ export default function Salario({
         <>
           <h2>Ingresos previstos (eventos, ventas y facturas)</h2>
           <p className="gris pequeno" style={{ marginTop: 0 }}>
-            Apunta lo que crees que vas a vender o facturar, con la fecha que quieras. VEXA Free suma
+            Apunta lo que crees que vas a vender o facturar, con la fecha que quieras. VEXA suma
             el mes y estima el año.
           </p>
           {(actual.ingresos || []).length === 0 && (
