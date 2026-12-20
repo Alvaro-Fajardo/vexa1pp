@@ -58,7 +58,9 @@ export default function Ajustes({
   diasRestantes,
   pruebaExpirada,
   licencia,
+  licenciaAviso,
   onActivarLicencia,
+  onLiberarLicencia,
   registros,
   extras,
   miembrosExtra,
@@ -80,7 +82,9 @@ export default function Ajustes({
   diasRestantes: number;
   pruebaExpirada: boolean;
   licencia: LicenciaInfo | null;
+  licenciaAviso: string;
   onActivarLicencia: (clave: string) => Promise<LicenciaInfo | null>;
+  onLiberarLicencia: () => Promise<void>;
   registros: Registro[];
   extras: string[];
   miembrosExtra: string[];
@@ -103,6 +107,7 @@ export default function Ajustes({
   const [claveLicencia, setClaveLicencia] = useState('');
   const [activando, setActivando] = useState(false);
   const [errorLicencia, setErrorLicencia] = useState('');
+  const [confirmLiberar, setConfirmLiberar] = useState(false);
   const [nuevoNombre, setNuevoNombre] = useState('');
   const [nuevoTipo, setNuevoTipo] = useState<TipoMiembro>('persona');
 
@@ -157,7 +162,7 @@ export default function Ajustes({
         setClaveLicencia('');
         setAviso({
           title: '✅ VEXA Pro activado',
-          message: `Tu clave es válida (nº de serie ${info.serial}). Ya puedes usar VEXA sin límite de días en este dispositivo. Guarda tu clave: la necesitarás si cambias de móvil.`,
+          message: `Tu clave quedó activada en este dispositivo (nº de serie ${info.serial}). Cada clave sirve para un solo móvil. Guarda tu clave: si cambias de móvil, primero libera la clave aquí o pide que te la liberen.`,
         });
       } else {
         setErrorLicencia(
@@ -167,6 +172,26 @@ export default function Ajustes({
     } catch (e) {
       setErrorLicencia(e instanceof Error ? e.message : 'No se pudo comprobar la clave.');
     } finally {
+      setActivando(false);
+    }
+  };
+
+  const liberarClave = async () => {
+    setActivando(true);
+    try {
+      await onLiberarLicencia();
+      setAviso({
+        title: 'Clave liberada',
+        message:
+          'Esta clave ya no está atada a este dispositivo. Ahora puedes activarla en tu móvil nuevo.',
+      });
+    } catch (e) {
+      setAviso({
+        title: 'No se pudo liberar',
+        message: e instanceof Error ? e.message : 'No se pudo liberar la clave.',
+      });
+    } finally {
+      setConfirmLiberar(false);
       setActivando(false);
     }
   };
@@ -405,8 +430,18 @@ export default function Ajustes({
           </div>
           <p style={{ margin: '6px 0 0', fontSize: 15, lineHeight: 1.45 }}>
             Sin límite de días en este dispositivo. Nº de serie de tu clave:{' '}
-            <b>{licencia.serial}</b>. Guarda tu clave: la necesitarás si cambias de móvil.
+            <b>{licencia.serial}</b>. Cada clave sirve para un solo móvil. Si vas a cambiar
+            de móvil, libera primero la clave con el botón de abajo.
           </p>
+          <button
+            type="button"
+            className="btn sec"
+            style={{ width: '100%', minHeight: 54, fontSize: 16, fontWeight: 700, marginTop: 12 }}
+            disabled={activando}
+            onClick={() => setConfirmLiberar(true)}
+          >
+            Liberar esta clave de este móvil
+          </button>
         </div>
       ) : (
         <>
@@ -442,9 +477,25 @@ export default function Ajustes({
               {pruebaExpirada
                 ? 'Tu prueba de 15 días ha terminado. '
                 : 'Puedes activarlo ahora o cuando termine tu prueba de 15 días. '}
-              Pega aquí la clave que te entregaron al comprar y toca el botón grande. Se activa
-              al momento, sin límite de días.
+              Pega aquí la clave que te entregaron al comprar y toca el botón grande.
+              Necesitas internet para activarla. Cada clave sirve para un solo móvil.
             </p>
+            {licenciaAviso && (
+              <div
+                role="alert"
+                style={{
+                  background: '#fff4e5',
+                  color: '#7a4a00',
+                  borderRadius: 10,
+                  padding: '10px 12px',
+                  fontSize: 15,
+                  fontWeight: 600,
+                  marginBottom: 10,
+                }}
+              >
+                {licenciaAviso}
+              </div>
+            )}
             <label className="campo" style={{ marginBottom: 10 }}>
               <span style={{ fontSize: 15, fontWeight: 700 }}>Tu clave de activación</span>
               <textarea
@@ -1268,6 +1319,17 @@ export default function Ajustes({
         title={aviso?.title || ''}
         message={aviso?.message || ''}
         onConfirm={() => setAviso(null)}
+      />
+
+      <DialogModal
+        open={confirmLiberar}
+        title="Liberar clave"
+        message="La clave dejará de estar atada a este móvil y VEXA Pro se desactivará aquí. Podrás activarla en tu móvil nuevo. ¿Continuar?"
+        confirmLabel="Sí, liberar clave"
+        cancelLabel="Cancelar"
+        danger
+        onConfirm={() => void liberarClave()}
+        onCancel={() => setConfirmLiberar(false)}
       />
 
       <DialogModal
