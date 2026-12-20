@@ -32,7 +32,6 @@ import { DialogModal } from '../components/DialogModal';
 import { DocViewerModal } from '../components/DocViewerModal';
 import { PWAInstallButton } from '../pwa/PWAComponents';
 import {
-  DIAS_PRUEBA,
   DocMeta,
   FichaSalud,
   GRUPOS_SANGUINEOS,
@@ -54,8 +53,6 @@ interface FilaOpts {
 
 export default function Ajustes({
   escaneos,
-  diasRestantes,
-  pruebaExpirada,
   registros,
   extras,
   miembrosExtra,
@@ -74,8 +71,6 @@ export default function Ajustes({
   borrarTodo,
 }: {
   escaneos: number;
-  diasRestantes: number;
-  pruebaExpirada: boolean;
   registros: Registro[];
   extras: string[];
   miembrosExtra: string[];
@@ -217,7 +212,7 @@ export default function Ajustes({
     if (!syncUrl.trim() || !syncKey.trim() || !syncEmail.trim() || !syncPass) {
       setAviso({
         title: 'Faltan datos',
-        message: 'Pega la URL y la clave pública de tu proyecto Supabase, y tu correo y contraseña de VEXA.',
+        message: 'Pega la URL y la clave pública de tu proyecto Supabase, y tu correo y contraseña de sincronización de VEXA Free.',
       });
       return;
     }
@@ -349,31 +344,16 @@ export default function Ajustes({
     new Set([...vehiculosExtra, ...Object.keys(vehiculosPerfiles)])
   );
 
-  const diasUsados = DIAS_PRUEBA - diasRestantes;
-  const pct = Math.min(100, Math.round((diasUsados / DIAS_PRUEBA) * 100));
-
   return (
     <>
       <h1 style={{ marginBottom: 0 }}>Ajustes</h1>
       <div className="susc">
         <div className="tx">
-          {pruebaExpirada
-            ? `Prueba gratuita de ${DIAS_PRUEBA} días finalizada (cámara y nuevas facturas cerradas)`
-            : `Prueba gratuita: ${
-                diasRestantes === 1 ? 'te queda 1 día pendiente' : `te quedan ${diasRestantes} días pendientes`
-              } de ${DIAS_PRUEBA} de uso gratis (${escaneos} escaneos)`}
-          <div className="prog">
-            <i
-              style={{
-                width: `${pct}%`,
-                background: pruebaExpirada ? 'var(--rojo)' : 'var(--azul)',
-              }}
-            />
+          VEXA Free · Versión gratuita completa, sin límite de días
+          <div className="gris pequeno" style={{ marginTop: 4, fontWeight: 400 }}>
+            Cámara, escáner, facturas y documentos siempre abiertos. No hay prueba que caduque.
           </div>
         </div>
-        <button type="button" className="btn sec peq" onClick={pronto('Vexa Pro')}>
-          Mejorar a Vexa Pro
-        </button>
       </div>
 
       <h2>Aplicación</h2>
@@ -1030,7 +1010,7 @@ export default function Ajustes({
         <>
           <p className="gris pequeno" style={{ margin: '0 0 10px' }}>
             Opcional: con una cuenta gratuita de Supabase, tu copia completa se guarda en la nube
-            y aparece en tus otros dispositivos. Sin conectar, VEXA sigue funcionando en local y
+            y aparece en tus otros dispositivos. Sin conectar, VEXA Free sigue funcionando en local y
             sin conexión.
           </p>
           <label className="campo">
@@ -1052,7 +1032,7 @@ export default function Ajustes({
             />
           </label>
           <label className="campo">
-            <span>Correo de tu cuenta VEXA</span>
+            <span>Correo de tu cuenta de sincronización</span>
             <input
               type="email"
               value={syncEmail}
@@ -1101,11 +1081,30 @@ export default function Ajustes({
               : 'Tus registros, fichas médicas, vehículos y documentos escaneados se guardan únicamente de forma local en tu dispositivo (localStorage e IndexedDB). No enviamos tus datos a servidores externos salvo que actives la sincronización.',
           }),
       })}
-      {fila('Eliminar mi cuenta y mis datos', '›', {
-        onClick: () => setConfirmReset(true),
-        color: 'var(--rojo)',
-        colorDer: 'var(--rojo)',
-      })}
+      <p className="gris pequeno" style={{ margin: '12px 0 8px' }}>
+        Para dejar VEXA Free vacía en este dispositivo —por ejemplo, antes de pasársela a otra
+        persona— usa este botón. Borra los registros y todos los datos guardados aquí. No borra la
+        copia de la nube ni tu cuenta de sincronización.
+      </p>
+      <button
+        type="button"
+        className="btn rojo"
+        style={{
+          height: 'auto',
+          minHeight: 60,
+          padding: '12px 14px',
+          fontSize: 17,
+          lineHeight: 1.3,
+          textAlign: 'center',
+        }}
+        onClick={() => setConfirmReset(true)}
+      >
+        🗑️ Borrar todos los registros y datos
+      </button>
+      <p className="gris pequeno" style={{ margin: '8px 0 0' }}>
+        Ahora hay {registros.length} registro(s) en este dispositivo. Antes de borrar, descarga una
+        copia completa si puede que los necesites.
+      </p>
 
       <DialogModal
         open={!!copiaPendiente}
@@ -1151,10 +1150,10 @@ export default function Ajustes({
 
       <DialogModal
         open={confirmReset}
-        title="Eliminar datos"
-        message="Se borrarán todos tus registros, fichas médicas, vehículos y documentos guardados en este dispositivo. ¿Continuar?"
-        confirmLabel="Eliminar todo"
-        cancelLabel="Cancelar"
+        title="¿Borrar todos los registros y datos?"
+        message="Se borrarán de ESTE dispositivo todos los registros y citas, personas añadidas, fichas de salud, vehículos, salario/autónomo y documentos o fotos adjuntos. No se puede deshacer. No se borra la copia guardada en la nube ni tu cuenta: la sincronización se desconectará en este dispositivo para que el borrado no sobrescriba la nube, y podrás volver a conectar y bajar tu copia. ¿Seguro que quieres borrar todo?"
+        confirmLabel="Sí, borrar todo"
+        cancelLabel="Cancelar, no borrar"
         danger
         onConfirm={() => {
           setConfirmReset(false);

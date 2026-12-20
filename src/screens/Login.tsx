@@ -19,10 +19,10 @@ export default function Login({ onEntrar }: { onEntrar: () => void }) {
     <div className="app">
       <div style={{ height: 36 }} />
       <h1 className="grande" style={{ fontSize: 32 }}>
-        Vexa
+        VEXA Free
       </h1>
       <p style={{ fontSize: 20, fontWeight: 600, margin: '10px 0 24px' }}>
-        Accede de forma segura
+        Versión gratuita completa · Sin límite de días
       </p>
       <Campo label="Correo electrónico">
         <input type="email" autoComplete="email" />

@@ -79,7 +79,6 @@ export default function Ficha({
   onNuevoMiembro,
   vehiculosExtra,
   onNuevoVehiculo,
-  pruebaExpirada,
   onVolver,
   onPagar,
   onReabrir,
@@ -91,7 +90,6 @@ export default function Ficha({
   onNuevoMiembro: (n: string) => void;
   vehiculosExtra: string[];
   onNuevoVehiculo: (n: string) => void;
-  pruebaExpirada: boolean;
   onVolver: () => void;
   onPagar: (id: string) => void;
   onReabrir: (id: string) => void;
@@ -127,7 +125,7 @@ export default function Ficha({
   );
 
   const subir = async (file: File | undefined) => {
-    if (!file || pruebaExpirada) return;
+    if (!file) return;
     const esImg = file.type.startsWith('image/');
     try {
       const meta = await guardarDoc({
@@ -348,13 +346,7 @@ export default function Ficha({
         />
       ))}
 
-      {pruebaExpirada ? (
-        <div className="aviso" style={{ marginTop: 8 }}>
-          Tu prueba de 15 días ha finalizado. La cámara y la subida de nuevos documentos están
-          cerradas. Puedes seguir consultando o descargando los que ya guardaste.
-        </div>
-      ) : (
-        <>
+      <>
           <input
             ref={archRef}
             type="file"
@@ -381,7 +373,6 @@ export default function Ficha({
             </button>
           </div>
         </>
-      )}
 
       <button
         type="button"
@@ -423,11 +414,11 @@ export default function Ficha({
         className="btn rojo"
         onClick={() => setConfirmEliminarReg(true)}
       >
-        Eliminar registro
+        🗑️ Borrar este registro
       </button>
 
       <CameraModal
-        open={camOpen && !pruebaExpirada}
+        open={camOpen}
         title="Fotografiar documento"
         onCapture={(file) => {
           setCamOpen(false);
@@ -440,10 +431,10 @@ export default function Ficha({
 
       <DialogModal
         open={confirmEliminarReg}
-        title="Eliminar registro"
-        message="¿Seguro que quieres eliminar este registro y sus documentos adjuntos?"
-        confirmLabel="Eliminar"
-        cancelLabel="Cancelar"
+        title="¿Borrar este registro?"
+        message={`Se borrará solo «${g.concepto}»${docs.length > 0 ? ` y sus ${docs.length} documento(s) adjuntos` : ''}. Los demás registros no se tocan. No se puede deshacer.`}
+        confirmLabel="Sí, borrar este registro"
+        cancelLabel="Cancelar, no borrar"
         danger
         onConfirm={() => {
           setConfirmEliminarReg(false);

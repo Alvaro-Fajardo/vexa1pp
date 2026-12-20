@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Car, FileText, History, Paperclip, Printer, RotateCcw } from 'lucide-react';
 import { Segmentado, Tile } from '../components';
+import { DialogModal } from '../components/DialogModal';
 import { DocViewerModal } from '../components/DocViewerModal';
 import { InformeSaludModal } from '../components/InformeSaludModal';
 import { LibroMantenimientoModal } from '../components/LibroMantenimientoModal';
@@ -49,13 +50,16 @@ function TarjetaHistorial({
   onAbrir,
   onVerDoc,
   onReabrir,
+  onBorrar,
 }: {
   r: Registro;
   onAbrir: (id: string) => void;
   onVerDoc: (d: DocMeta) => void;
   onReabrir: (id: string) => void;
+  onBorrar: (id: string) => void;
 }) {
   const docs = r.docs || [];
+  const [confirmBorrar, setConfirmBorrar] = useState(false);
   return (
     <div
       style={{
@@ -154,6 +158,8 @@ function TarjetaHistorial({
         style={{
           display: 'flex',
           justifyContent: 'flex-end',
+          gap: 8,
+          flexWrap: 'wrap',
           marginTop: 10,
           paddingTop: 10,
           borderTop: '1px solid var(--borde)',
@@ -162,13 +168,35 @@ function TarjetaHistorial({
         <button
           type="button"
           className="btn sec peq"
-          style={{ height: 34, fontSize: 13, padding: '0 12px' }}
+          style={{ height: 'auto', minHeight: 44, fontSize: 14, padding: '8px 12px' }}
           onClick={() => onReabrir(r.id)}
         >
           <RotateCcw size={14} />
           Volver a pendiente
         </button>
+        <button
+          type="button"
+          className="btn rojo peq"
+          style={{ height: 'auto', minHeight: 44, fontSize: 14, padding: '8px 12px' }}
+          aria-label={`Borrar este registro: ${r.concepto}`}
+          onClick={() => setConfirmBorrar(true)}
+        >
+          🗑️ Borrar este registro
+        </button>
       </div>
+      <DialogModal
+        open={confirmBorrar}
+        title="¿Borrar este registro?"
+        message={`Se borrará solo «${r.concepto}» (${rangoTxt(r)})${docs.length > 0 ? ` y sus ${docs.length} documento(s) adjuntos` : ''}. Los demás registros no se tocan. No se puede deshacer.`}
+        confirmLabel="Sí, borrar este registro"
+        cancelLabel="Cancelar, no borrar"
+        danger
+        onConfirm={() => {
+          setConfirmBorrar(false);
+          onBorrar(r.id);
+        }}
+        onCancel={() => setConfirmBorrar(false)}
+      />
     </div>
   );
 }
@@ -178,6 +206,7 @@ export default function Registros({
   abrir,
   nuevo,
   onReabrir,
+  onBorrarRegistro,
   extras,
   miembrosExtra,
   fichasSalud,
@@ -188,6 +217,7 @@ export default function Registros({
   abrir: (id: string) => void;
   nuevo: () => void;
   onReabrir: (id: string) => void;
+  onBorrarRegistro: (id: string) => void;
   extras: string[];
   miembrosExtra: string[];
   fichasSalud: Record<string, FichaSalud>;
@@ -339,7 +369,7 @@ export default function Registros({
           </div>
         </div>
         {items.map((r) => (
-          <Tile key={r.id} g={r} onClick={abrir} />
+          <Tile key={r.id} g={r} onClick={abrir} onBorrar={onBorrarRegistro} />
         ))}
       </div>
     ));
@@ -517,6 +547,7 @@ export default function Registros({
                 onAbrir={abrir}
                 onVerDoc={setDocActivo}
                 onReabrir={onReabrir}
+                onBorrar={onBorrarRegistro}
               />
             ))
           ) : (
@@ -546,6 +577,7 @@ export default function Registros({
                     onAbrir={abrir}
                     onVerDoc={setDocActivo}
                     onReabrir={onReabrir}
+                    onBorrar={onBorrarRegistro}
                   />
                 ))}
               </div>
