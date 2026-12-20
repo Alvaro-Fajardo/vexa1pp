@@ -24,10 +24,11 @@ import Calendario from './screens/Calendario';
 import Registros from './screens/Registros';
 import Salario from './screens/Salario';
 import Ajustes from './screens/Ajustes';
+import Manual from './screens/Manual';
 import Ficha from './screens/Ficha';
 import Nuevo from './screens/Nuevo';
 
-type TabId = 'inicio' | 'calendario' | 'registros' | 'salario' | 'ajustes';
+type TabId = 'inicio' | 'calendario' | 'registros' | 'salario' | 'ajustes' | 'manual';
 type PantallaState = { tipo: 'nuevo' } | { tipo: 'ficha'; id: string } | null;
 
 const TABS: [TabId, string][] = [
@@ -36,6 +37,7 @@ const TABS: [TabId, string][] = [
   ['registros', 'Registros'],
   ['salario', 'Salario'],
   ['ajustes', 'Ajustes'],
+  ['manual', '📖 Manual'],
 ];
 
 export default function App() {
@@ -415,6 +417,7 @@ export default function App() {
             borrarTodo={borrarTodo}
           />
         )}
+        {tab === 'manual' && <Manual />}
       </div>
       {tab === 'inicio' && (
         <button type="button" className="fab no-print" aria-label="Nuevo registro" onClick={nuevo}>
