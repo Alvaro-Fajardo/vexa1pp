@@ -20,7 +20,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
         style={compact ? undefined : { marginTop: 0 }}
       >
         <Download size={18} />
-        Instalar VEXA Free en el móvil
+        Instalar Vexa en el móvil
       </button>
     );
   }
@@ -41,7 +41,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
         {showGuide && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
             <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
-              <h3 className="text-lg font-bold text-[#0066ff]">Instalar VEXA Free en iOS</h3>
+              <h3 className="text-lg font-bold text-[#0066ff]">Instalar Vexa en iOS</h3>
               <p className="mt-2 text-sm text-[#333333] leading-relaxed">
                 1. Pulsa el botón <strong>Compartir</strong> en la barra de Safari.
                 <br />
@@ -72,7 +72,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
       {showGuide && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
-            <h3 className="text-lg font-bold text-[#0066ff]">Instalar VEXA Free en el móvil</h3>
+            <h3 className="text-lg font-bold text-[#0066ff]">Instalar Vexa en el móvil</h3>
             <p className="mt-2 text-sm text-[#333333] leading-relaxed">
               En Chrome para Android, abre el menú <strong>⋮</strong> (arriba a la derecha) y pulsa{' '}
               <strong>Instalar aplicación</strong> o <strong>Añadir a pantalla de inicio</strong>.
