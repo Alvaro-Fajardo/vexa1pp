@@ -5,6 +5,7 @@ import {
   CuotaCompra,
   DocMeta,
   GastoFijo,
+  GastoSuelto,
   IngresoPrevisto,
   MESES,
   Reserva,
@@ -243,7 +244,7 @@ const tarjeta: CSSProperties = {
 
 
 // ---- Registro completo: listado de salario, gastos, cuotas, reservas y resto ----
-type TipoRegistro = 'Salario' | 'Ingreso' | 'Gasto fijo' | 'Cuota' | 'Reserva' | 'Resto' | 'Estimación año';
+type TipoRegistro = 'Salario' | 'Ingreso' | 'Gasto fijo' | 'Cuota' | 'Reserva' | 'Gasto suelto' | 'Resto' | 'Estimación año';
 interface FilaRegistro {
   clave: string;
   persona: string;
@@ -259,8 +260,9 @@ const ORDEN_TIPO: Record<TipoRegistro, number> = {
   'Gasto fijo': 2,
   Cuota: 3,
   Reserva: 4,
-  Resto: 5,
-  'Estimación año': 6,
+  'Gasto suelto': 5,
+  Resto: 6,
+  'Estimación año': 7,
 };
 const NOMBRE_TIPO_INGRESO: Record<TipoIngreso, string> = {
   evento: 'Evento',
@@ -273,6 +275,7 @@ const ICONO_TIPO: Record<TipoRegistro, string> = {
   'Gasto fijo': '🧾',
   Cuota: '🛒',
   Reserva: '🐷',
+  'Gasto suelto': '🥤',
   Resto: '✅',
   'Estimación año': '📅',
 };
@@ -331,6 +334,20 @@ function filasDePersona(datos: SalarioPersona): FilaRegistro[] {
       fecha: x.creadoEn,
     });
   }
+  const mesActual = hoy().slice(0, 7);
+  for (const g of datos.gastosSueltos || []) {
+    filas.push({
+      clave: `suelto-${g.id}`,
+      persona: datos.persona,
+      tipo: 'Gasto suelto',
+      concepto: g.concepto || 'Gasto suelto sin nombre',
+      detalle: (g.fecha || '').startsWith(mesActual)
+        ? 'Gasto suelto de este mes: resta en el pronóstico'
+        : 'Gasto suelto de otro mes: no resta este mes',
+      importe: -(Number(g.importe) || 0),
+      fecha: g.fecha,
+    });
+  }
   for (const i of datos.ingresos || []) {
     filas.push({
       clave: `ingreso-${i.id}`,
@@ -359,7 +376,7 @@ function filasDePersona(datos: SalarioPersona): FilaRegistro[] {
     persona: datos.persona,
     tipo: 'Resto',
     concepto: `Le queda para gastar a ${datos.persona}`,
-    detalle: `Salario ${eur2(r.salario)} − gastos ${eur2(r.gastosFijos)} − cuotas ${eur2(r.cuotas)} − reservas ${eur2(r.reservas)}`,
+    detalle: `Salario ${eur2(r.salario)} − gastos ${eur2(r.gastosFijos)} − cuotas ${eur2(r.cuotas)} − reservas ${eur2(r.reservas)} − gastos sueltos del mes ${eur2(r.gastosSueltos)}`,
     importe: r.resto,
   });
   return filas;
@@ -404,6 +421,7 @@ function RegistroCompleto({
         gastosFijos: t.gastosFijos + r.gastosFijos,
         cuotas: t.cuotas + r.cuotas,
         reservas: t.reservas + r.reservas,
+        gastosSueltos: t.gastosSueltos + r.gastosSueltos,
         resto: t.resto + r.resto,
         previstos: t.previstos + a.previstos,
         gastosAsociados: t.gastosAsociados + a.gastosAsociados,
@@ -411,7 +429,7 @@ function RegistroCompleto({
         hayAutonomo: t.hayAutonomo || d.modo === 'autonomo',
       };
     },
-    { salario: 0, gastosFijos: 0, cuotas: 0, reservas: 0, resto: 0, previstos: 0, gastosAsociados: 0, estimacionAnio: 0, hayAutonomo: false }
+    { salario: 0, gastosFijos: 0, cuotas: 0, reservas: 0, gastosSueltos: 0, resto: 0, previstos: 0, gastosAsociados: 0, estimacionAnio: 0, hayAutonomo: false }
   );
   const filaTotal = (texto: string, valor: number, resta = true) => (
     <div className="fila">
@@ -427,7 +445,7 @@ function RegistroCompleto({
     <div>
       <h1>📋 Registro completo</h1>
       <p className="gris" style={{ marginTop: 0 }}>
-        Todos los registros: salario o ingresos de autónomo, gastos fijos, cuotas, reservas y lo que queda.
+        Todos los registros: salario o ingresos de autónomo, gastos fijos, cuotas, reservas, gastos sueltos y lo que queda.
       </p>
       <Campo label="Persona">
         <select value={filtro} onChange={(e) => setFiltro(e.target.value)}>
@@ -470,6 +488,7 @@ function RegistroCompleto({
         {filaTotal('🧾 Gastos fijos', totales.gastosFijos)}
         {filaTotal('🛒 Cuotas de este mes', totales.cuotas)}
         {filaTotal('🐷 Reservas', totales.reservas)}
+        {filaTotal('🥤 Gastos sueltos de este mes', totales.gastosSueltos)}
         <div className="fila" style={{ borderBottom: 0, fontSize: 18 }}>
           <span>
             <b>✅ Resto para gastar</b>
@@ -539,6 +558,9 @@ export default function Salario({
   const modo = actual.modo || 'salario';
   const autonomo = resumenAutonomo(actual);
   const mesActual = autonomo.porMes[new Date().getMonth()];
+  const sueltosMes = (actual.gastosSueltos || [])
+    .filter((g) => (g.fecha || '').startsWith(hoy().slice(0, 7)))
+    .sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
 
   const cambiar = (patch: Partial<SalarioPersona>) =>
     onCambiar(persona, { ...actual, ...patch, persona });
@@ -551,6 +573,10 @@ export default function Salario({
     cambiar({ cuotas: actual.cuotas.map((c) => (c.id === id ? { ...c, ...patch } : c)) });
   const cambiarReserva = (id: string, patch: Partial<Reserva>) =>
     cambiar({ reservas: actual.reservas.map((x) => (x.id === id ? { ...x, ...patch } : x)) });
+  const cambiarSuelto = (id: string, patch: Partial<GastoSuelto>) =>
+    cambiar({
+      gastosSueltos: (actual.gastosSueltos || []).map((g) => (g.id === id ? { ...g, ...patch } : g)),
+    });
   const cambiarIngreso = (id: string, patch: Partial<IngresoPrevisto>) =>
     cambiar({
       ingresos: (actual.ingresos || []).map((i) => (i.id === id ? { ...i, ...patch } : i)),
@@ -589,8 +615,8 @@ export default function Salario({
     <div>
       <h1>💶 Salario</h1>
       <p className="gris" style={{ marginTop: 0 }}>
-        Pon el salario de cada persona, sus gastos fijos, las cuotas de compras y lo que quiera
-        reservar. VEXA resta todo y te dice cuánto queda para gastar en el mes.
+        Pon el salario de cada persona, sus gastos fijos, las cuotas de compras, lo que quiera
+        reservar y sus gastos sueltos. VEXA resta todo y te dice cuánto queda para gastar en el mes.
       </p>
 
       <Campo label="Persona">
@@ -653,7 +679,7 @@ export default function Salario({
           <div className="v">{eur2(autonomo.estimacionAnio)}</div>
           <div className="x">
             Ingresos previstos {eur2(autonomo.previstos)} − gastos asociados{' '}
-            {eur2(autonomo.gastosAsociados)} − gastos fijos, cuotas y reservas del año{' '}
+            {eur2(autonomo.gastosAsociados)} − gastos fijos, cuotas, reservas y gastos sueltos del año{' '}
             {eur2(autonomo.descuentosAnio)}. Este mes ({MESES[new Date().getMonth()]}):{' '}
             {eur2(mesActual.total)}
           </div>
@@ -672,7 +698,7 @@ export default function Salario({
           <div className="v">{eur2(r.resto)}</div>
           <div className="x">
             Salario {eur2(r.salario)} − gastos fijos {eur2(r.gastosFijos)} − cuotas{' '}
-            {eur2(r.cuotas)} − reservas {eur2(r.reservas)}
+            {eur2(r.cuotas)} − reservas {eur2(r.reservas)} − gastos sueltos {eur2(r.gastosSueltos)}
           </div>
         </div>
       )}
@@ -803,7 +829,7 @@ export default function Salario({
                 <span>
                   {MESES[m.mes]}
                   <span className="pequeno gris">
-                    {' '}· previsto {eur2(m.previsto)} − gastos {eur2(m.gastosAsociados)} − fijos/cuotas/reservas {eur2(autonomo.descuentosMes)}
+                    {' '}· previsto {eur2(m.previsto)} − gastos {eur2(m.gastosAsociados)} − fijos/cuotas/reservas/sueltos {eur2(m.descuentos)}
                   </span>
                 </span>
                 <b style={{ color: m.total < 0 ? 'var(--rojo)' : undefined }}>{eur2(m.total)}</b>
@@ -1028,13 +1054,77 @@ export default function Salario({
       </button>
       {filaResumen('Total reservas de este mes', r.reservas)}
 
+
+      <h2>Gastos sueltos</h2>
+      <p className="gris pequeno" style={{ marginTop: 0 }}>
+        Gastos del día a día que no son fijos ni cuotas: una Coca-Cola, un helado… Apúntalos y
+        se restan de lo que te queda este mes.
+      </p>
+      {sueltosMes.length === 0 && (
+        <p className="gris pequeno">Todavía no hay gastos sueltos este mes.</p>
+      )}
+      {sueltosMes.map((g) => (
+        <div key={g.id} style={tarjeta}>
+          <Campo label="Gasto suelto (qué fue)">
+            <input
+              type="text"
+              aria-label="Concepto del gasto suelto"
+              placeholder="Ej.: Coca-Cola"
+              value={g.concepto}
+              onChange={(e) => cambiarSuelto(g.id, { concepto: e.target.value })}
+            />
+          </Campo>
+          <Campo label="Importe (€)">
+            <ImporteInput
+              etiqueta={`Importe de ${g.concepto || 'gasto suelto'}`}
+              valor={g.importe}
+              onChange={(v) => cambiarSuelto(g.id, { importe: v })}
+            />
+          </Campo>
+          <Campo label="Fecha">
+            <input
+              type="date"
+              aria-label="Fecha del gasto suelto"
+              value={g.fecha}
+              onChange={(e) => cambiarSuelto(g.id, { fecha: e.target.value || hoy() })}
+            />
+          </Campo>
+          <button
+            type="button"
+            className="btn rojo"
+            onClick={() => {
+              if (window.confirm(`¿Borrar el gasto «${g.concepto || 'sin nombre'}» de ${eur2(g.importe)}?`)) {
+                cambiar({ gastosSueltos: (actual.gastosSueltos || []).filter((x) => x.id !== g.id) });
+              }
+            }}
+          >
+            🗑️ Borrar este gasto
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        className="btn"
+        onClick={() =>
+          cambiar({
+            gastosSueltos: [
+              { id: nuevoId(), concepto: '', importe: 0, fecha: hoy(), creadoEn: new Date().toISOString() },
+              ...(actual.gastosSueltos || []),
+            ],
+          })
+        }
+      >
+        + Nuevo gasto
+      </button>
+      {filaResumen('Total gastos sueltos de este mes', r.gastosSueltos)}
+
       <h2>{modo === 'autonomo' ? `Pronóstico de ${autonomo.anio}` : 'Pronóstico del mes'}</h2>
       <div style={tarjeta}>
         {modo === 'autonomo' ? (
           <>
             {filaResumen('Ingresos previstos del año', autonomo.previstos, false)}
             {filaResumen('Gastos asociados a ingresos', autonomo.gastosAsociados)}
-            {filaResumen('Gastos fijos, cuotas y reservas (año)', autonomo.descuentosAnio)}
+            {filaResumen('Gastos fijos, cuotas, reservas y sueltos (año)', autonomo.descuentosAnio)}
             <div className="fila" style={{ borderBottom: 0, fontSize: 18 }}>
               <span><b>Estimación del año</b></span>
               <b style={{ color: autonomo.estimacionAnio < 0 ? 'var(--rojo)' : 'var(--azul-o)' }}>
@@ -1049,6 +1139,7 @@ export default function Salario({
             {filaResumen('Gastos fijos', r.gastosFijos)}
             {filaResumen('Cuotas de compras', r.cuotas)}
             {filaResumen('Reservas', r.reservas)}
+            {filaResumen('Gastos sueltos de este mes', r.gastosSueltos)}
             <div className="fila" style={{ borderBottom: 0, fontSize: 18 }}>
               <span>
                 <b>Te queda para gastar</b>
