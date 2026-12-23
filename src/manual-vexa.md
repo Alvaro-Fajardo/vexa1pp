@@ -1684,7 +1684,7 @@ Cuando conecta, aparece **«Sincronización conectada»** y en Ajustes se verá 
 2. Escribe el **«Correo de tu cuenta VEXA»**.
 3. Toca el botón grande **«🔑 ¿Olvidaste tu clave?»**, debajo de «Iniciar sesión» y «Crear cuenta».
 4. Te llegará un correo. Pulsa su enlace: se abrirá VEXA en la pantalla **«🔑 Crear clave nueva»**.
-5. Escribe la clave nueva dos veces, iguales, y toca **«💾 Guardar clave nueva»**.
+5. Escribe la clave nueva dos veces, iguales. Junto a cada casilla tienes el botón grande **«👁️ Ver»** para comprobar lo que escribes (toca **«🙈 Ocultar»** para taparla otra vez); el mismo botón está junto a **«Contraseña»** en **Ajustes → Sincronización en la nube**. Después toca **«💾 Guardar clave nueva»**.
 6. Cuando diga **«✅ Clave nueva guardada»**, vuelve a **Ajustes → Sincronización en la nube** y entra con tu correo y la clave nueva tocando **«Iniciar sesión»**.
 
 Usa siempre el enlace del correo **más reciente**: si pides otro correo, los enlaces anteriores dejan de valer y VEXA avisará de que el enlace ha caducado. En ese caso, pide otro con el botón **«🔑 ¿Olvidaste tu clave?»**.
