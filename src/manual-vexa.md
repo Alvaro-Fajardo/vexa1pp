@@ -952,7 +952,7 @@ Sirve para responder: **¿cuánto me queda para gastar este mes?**
 
 La cuenta es:
 
-**Salario − gastos fijos − cuotas de este mes − reservas = resto para gastar**
+**Salario − gastos fijos − cuotas de este mes − reservas − gastos sueltos del mes = resto para gastar**
 
 Todo se guarda solo al escribir. No hay botón Guardar.
 
@@ -1085,7 +1085,23 @@ Para quitarla, toca **«🗑️ Quitar esta reserva»**. Se borra directamente.
 
 Debajo se muestra **«Total reservas de este mes»**.
 
-### 11.8 Pronóstico del mes
+### 11.8 Gastos sueltos
+
+Son los gastos aleatorios del día a día que no son fijos, ni cuotas, ni reservas: una Coca-Cola en la calle, un helado, un café…
+
+Para apuntar uno:
+
+1. Baja hasta **«Gastos sueltos»**.
+2. Toca el botón grande **«+ Nuevo gasto»**.
+3. En **«Gasto suelto (qué fue)»**, escribe qué fue.
+4. En **«Importe (€)»**, escribe cuánto costó.
+5. La **«Fecha»** viene puesta de hoy; cámbiala solo si fue otro día.
+
+La lista muestra los gastos sueltos de este mes y debajo **«Total gastos sueltos de este mes»**. Ese total se resta en **«Te queda para gastar»**: salario − gastos fijos − cuotas − reservas − gastos sueltos del mes. Los de meses anteriores ya no restan este mes, pero quedan en el registro completo.
+
+Para borrar uno, toca **«🗑️ Borrar este gasto»** y confirma.
+
+### 11.9 Pronóstico del mes
 
 Al final, **«Pronóstico del mes»** repite:
 
@@ -1093,11 +1109,12 @@ Al final, **«Pronóstico del mes»** repite:
 - Gastos fijos.
 - Cuotas de compras.
 - Reservas.
+- Gastos sueltos de este mes.
 - **«Te queda para gastar»**.
 
 Al pie recuerda que todo entra en la copia de seguridad y en la sincronización de Ajustes.
 
-### 11.9 Ejemplo rápido de salario
+### 11.10 Ejemplo rápido de salario
 
 - Salario: 1.500 €
 - Alquiler: 600 €

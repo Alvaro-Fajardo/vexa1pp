@@ -84,6 +84,15 @@ export interface Reserva {
   creadoEn?: string;
 }
 
+// Gasto suelto del día a día (una Coca-Cola, un helado…): no es fijo ni cuota.
+export interface GastoSuelto {
+  id: string;
+  concepto: string;
+  importe: number;
+  fecha: string; // AAAA-MM-DD
+  creadoEn?: string;
+}
+
 export type ModoSalario = 'salario' | 'autonomo';
 export type TipoIngreso = 'evento' | 'venta' | 'factura';
 
@@ -107,10 +116,11 @@ export interface SalarioPersona {
   reservas: Reserva[];
   modo?: ModoSalario; // opcional: copias antiguas = 'salario'
   ingresos?: IngresoPrevisto[]; // solo modo autónomo
+  gastosSueltos?: GastoSuelto[]; // opcional: copias antiguas sin gastos sueltos
 }
 
 export function salarioVacio(persona: string): SalarioPersona {
-  return { persona, salario: 0, gastosFijos: [], cuotas: [], reservas: [], modo: 'salario', ingresos: [] };
+  return { persona, salario: 0, gastosFijos: [], cuotas: [], reservas: [], modo: 'salario', ingresos: [], gastosSueltos: [] };
 }
 
 // Estimación del autónomo/negocio: ingresos previstos por mes y del año,
@@ -121,6 +131,15 @@ export function resumenAutonomo(s: SalarioPersona, anio = new Date().getFullYear
   const previstos = ingresos.reduce((t, i) => t + (Number(i.importePrevisto) || 0), 0);
   const reales = ingresos.reduce((t, i) => t + (Number(i.importeReal) || 0), 0);
   const gastosAsociados = ingresos.reduce((t, i) => t + (Number(i.gastosAsociados) || 0), 0);
+  const sueltos = s.gastosSueltos || [];
+  const sueltosMes = (m: number) =>
+    sueltos
+      .filter((g) => (g.fecha || '').startsWith(`${anio}-${String(m + 1).padStart(2, '0')}`))
+      .reduce((t, g) => t + (Number(g.importe) || 0), 0);
+  const sueltosAnio = sueltos
+    .filter((g) => (g.fecha || '').startsWith(`${anio}-`))
+    .reduce((t, g) => t + (Number(g.importe) || 0), 0);
+  const descuentosBaseMes = base.totalDescuentos - base.gastosSueltos;
   const porMes = Array.from({ length: 12 }, (_, m) => {
     const delMes = ingresos.filter((i) => Number((i.fecha || '').slice(5, 7)) === m + 1);
     const previsto = delMes.reduce((t, i) => t + (Number(i.importePrevisto) || 0), 0);
@@ -131,7 +150,9 @@ export function resumenAutonomo(s: SalarioPersona, anio = new Date().getFullYear
       previsto,
       real,
       gastosAsociados: gastos,
-      total: previsto - gastos - base.totalDescuentos,
+      descuentos: descuentosBaseMes + sueltosMes(m),
+      gastosSueltos: sueltosMes(m),
+      total: previsto - gastos - descuentosBaseMes - sueltosMes(m),
       cuantos: delMes.length,
     };
   });
@@ -141,8 +162,9 @@ export function resumenAutonomo(s: SalarioPersona, anio = new Date().getFullYear
     reales,
     gastosAsociados,
     descuentosMes: base.totalDescuentos,
-    descuentosAnio: base.totalDescuentos * 12,
-    estimacionAnio: previstos - gastosAsociados - base.totalDescuentos * 12,
+    gastosSueltosAnio: sueltosAnio,
+    descuentosAnio: descuentosBaseMes * 12 + sueltosAnio,
+    estimacionAnio: previstos - gastosAsociados - descuentosBaseMes * 12 - sueltosAnio,
     porMes,
   };
 }
@@ -154,14 +176,20 @@ export function resumenSalario(s: SalarioPersona) {
     0
   );
   const reservas = s.reservas.reduce((t, r) => t + (Number(r.importeMensual) || 0), 0);
+  // Solo los gastos sueltos de este mes restan en el pronóstico del mes.
+  const mesActual = hoy().slice(0, 7);
+  const gastosSueltos = (s.gastosSueltos || [])
+    .filter((g) => (g.fecha || '').startsWith(mesActual))
+    .reduce((t, g) => t + (Number(g.importe) || 0), 0);
   const salario = Number(s.salario) || 0;
   return {
     salario,
     gastosFijos,
     cuotas,
     reservas,
-    totalDescuentos: gastosFijos + cuotas + reservas,
-    resto: salario - gastosFijos - cuotas - reservas,
+    gastosSueltos,
+    totalDescuentos: gastosFijos + cuotas + reservas + gastosSueltos,
+    resto: salario - gastosFijos - cuotas - reservas - gastosSueltos,
   };
 }
 
