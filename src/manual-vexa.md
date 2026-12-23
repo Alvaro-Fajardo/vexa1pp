@@ -1678,6 +1678,17 @@ Al crear la cuenta, puede hacer falta confirmar el correo. Si VEXA dice que falt
 
 Cuando conecta, aparece **«Sincronización conectada»** y en Ajustes se verá **«Conectado como [correo]»**.
 
+### 19.2.1 Si olvidaste tu clave
+
+1. Ve a **Ajustes → Sincronización en la nube**.
+2. Escribe el **«Correo de tu cuenta VEXA»**.
+3. Toca el botón grande **«🔑 ¿Olvidaste tu clave?»**, debajo de «Iniciar sesión» y «Crear cuenta».
+4. Te llegará un correo. Pulsa su enlace: se abrirá VEXA en la pantalla **«🔑 Crear clave nueva»**.
+5. Escribe la clave nueva dos veces, iguales, y toca **«💾 Guardar clave nueva»**.
+6. Cuando diga **«✅ Clave nueva guardada»**, vuelve a **Ajustes → Sincronización en la nube** y entra con tu correo y la clave nueva tocando **«Iniciar sesión»**.
+
+Usa siempre el enlace del correo **más reciente**: si pides otro correo, los enlaces anteriores dejan de valer y VEXA avisará de que el enlace ha caducado. En ese caso, pide otro con el botón **«🔑 ¿Olvidaste tu clave?»**.
+
 ### 19.3 Subir la copia a la nube
 
 Con la sincronización conectada:

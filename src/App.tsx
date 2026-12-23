@@ -15,7 +15,7 @@ import {
 import { descargarAlarmaICS, etiquetaAlarmaMovil } from './ics';
 import { borrarDoc, borrarTodosLosDocs } from './archivos';
 import { DatosVexa, crearCopiaCompleta } from './copia';
-import { cargarConfigSync, subirCopiaSync } from './sincronizacion';
+import { cargarConfigSync, subirCopiaSync, tokenRecuperacionEnHash } from './sincronizacion';
 import { OfflineIndicator } from './pwa/PWAComponents';
 import { LicenciaGuardada, LicenciaInfo, validarClave } from './licencia';
 import {
@@ -29,6 +29,7 @@ import {
 } from './licencia-servidor';
 import { SOSModal } from './components/SOSModal';
 import Login from './screens/Login';
+import RecuperarClave from './screens/RecuperarClave';
 import Home from './screens/Home';
 import Calendario from './screens/Calendario';
 import Registros from './screens/Registros';
@@ -69,6 +70,10 @@ export default function App() {
   const [sosOpen, setSosOpen] = useState(false);
   const [sosMiembro, setSosMiembro] = useState<string | null>(null);
   const [ahoraMs, setAhoraMs] = useState<number>(() => Date.now());
+  // Apertura desde el correo de recuperación de clave (hash type=recovery)
+  const [recuperacion, setRecuperacion] = useState<string | 'caducado' | null>(() =>
+    tokenRecuperacionEnHash()
+  );
   const [recienGuardados, setRecienGuardados] = useState<Registro[] | null>(null);
   const [alarmaGuardadaIds, setAlarmaGuardadaIds] = useState<string[]>([]);
 
@@ -406,6 +411,15 @@ export default function App() {
     setTab('inicio');
     setPantalla(null);
   };
+
+  if (recuperacion) {
+    return (
+      <>
+        <OfflineIndicator />
+        <RecuperarClave token={recuperacion} onTerminar={() => setRecuperacion(null)} />
+      </>
+    );
+  }
 
   if (!listo) return null;
 

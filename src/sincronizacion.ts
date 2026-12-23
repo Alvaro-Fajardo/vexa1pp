@@ -191,3 +191,61 @@ export async function bajarCopiaSync(
 export function cerrarSesionSync() {
   guardarConfigSync(null);
 }
+
+// ---- Recuperación de contraseña de la cuenta VEXA ----
+// Proyecto Supabase de VEXA y su clave pública (la misma que usa la
+// validación de licencias). Es pública: la protección está en RLS y en
+// la contraseña de cada cuenta. Nunca poner aquí una clave secreta.
+export const SUPABASE_VEXA_URL = 'https://jtvimsxwuexuqtxinwre.supabase.co';
+export const SUPABASE_VEXA_ANON_KEY = 'sb_publishable_mXKXB1SG-Na9JzjXv3d7bQ_bCfRG1c8';
+export const URL_VEXA = 'https://vexa1app.vercel.app/';
+
+/** Envía el correo para crear una clave nueva. El enlace vuelve a VEXA. */
+export async function enviarRecuperacionClave(
+  email: string,
+  url: string = SUPABASE_VEXA_URL,
+  anonKey: string = SUPABASE_VEXA_ANON_KEY
+): Promise<void> {
+  const cfg = { url: url.trim() || SUPABASE_VEXA_URL, anonKey: anonKey.trim() || SUPABASE_VEXA_ANON_KEY };
+  await peticion(cfg, `/auth/v1/recover?redirect_to=${encodeURIComponent(URL_VEXA)}`, {
+    method: 'POST',
+    body: JSON.stringify({ email: email.trim() }),
+  });
+}
+
+/**
+ * Si la app se abrió desde el enlace del correo de recuperación, el hash
+ * trae type=recovery y access_token. Devuelve el token, 'caducado' si el
+ * enlace ya no vale, o null si no es una apertura de recuperación.
+ */
+export function tokenRecuperacionEnHash(): string | 'caducado' | null {
+  try {
+    const hash = window.location.hash.replace(/^#/, '');
+    if (!hash) return null;
+    const p = new URLSearchParams(hash);
+    if (p.get('type') === 'recovery' && p.get('access_token')) return p.get('access_token');
+    if (p.get('error') || p.get('error_code')) return 'caducado';
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** Quita el token de la barra de direcciones tras usarlo. */
+export function limpiarHashRecuperacion() {
+  try {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  } catch {
+    /* sin historial */
+  }
+}
+
+/** Guarda la clave nueva usando el token del enlace de recuperación. */
+export async function guardarClaveNueva(token: string, password: string): Promise<void> {
+  const cfg = { url: SUPABASE_VEXA_URL, anonKey: SUPABASE_VEXA_ANON_KEY };
+  await peticion(cfg, '/auth/v1/user', {
+    method: 'PUT',
+    token,
+    body: JSON.stringify({ password }),
+  });
+}
