@@ -952,7 +952,7 @@ Sirve para responder: **¿cuánto me queda para gastar este mes?**
 
 La cuenta es:
 
-**Salario − gastos fijos − cuotas de este mes − reservas − gastos sueltos del mes = resto para gastar**
+**(Salario principal + salarios extra) − gastos fijos − cuotas de este mes − reservas − gastos sueltos del mes = resto para gastar**
 
 Todo se guarda solo al escribir. No hay botón Guardar.
 
@@ -1007,6 +1007,8 @@ Debajo de la tarjeta está **«📋 Ver registro completo»**, explicado en el a
 4. La tarjeta del resto se actualiza sola.
 
 Los importes negativos se tratan como 0. Para borrar un importe, deja el campo vacío.
+
+Si en casa entra más de un salario, toca el botón grande **«+ Añadir salario»** para poner el segundo, el tercero y los que hagan falta. Cada salario extra lleva su nombre libre (por ejemplo `Salario de Adriana`, `Pensión` o `Segundo trabajo`) y su importe al mes. Todos se suman al principal en **«Total ingresos (todos los salarios)»** y en el pronóstico **«Te queda para gastar»**, para llevar el cómputo familiar del mes. Para quitar uno, toca **«🗑️ Borrar este salario»** y confirma.
 
 ### 11.5 Gastos fijos del mes
 

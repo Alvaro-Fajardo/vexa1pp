@@ -93,6 +93,14 @@ export interface GastoSuelto {
   creadoEn?: string;
 }
 
+// Salario extra mensual (segundo, tercer… salario de la persona/familia).
+export interface SalarioExtra {
+  id: string;
+  concepto: string; // nombre libre: «Salario de Adriana», «Pensión», «Segundo trabajo»…
+  importe: number; // € al mes
+  creadoEn?: string;
+}
+
 export type ModoSalario = 'salario' | 'autonomo';
 export type TipoIngreso = 'evento' | 'venta' | 'factura';
 
@@ -117,10 +125,11 @@ export interface SalarioPersona {
   modo?: ModoSalario; // opcional: copias antiguas = 'salario'
   ingresos?: IngresoPrevisto[]; // solo modo autónomo
   gastosSueltos?: GastoSuelto[]; // opcional: copias antiguas sin gastos sueltos
+  salariosExtra?: SalarioExtra[]; // opcional: copias antiguas solo con salario principal
 }
 
 export function salarioVacio(persona: string): SalarioPersona {
-  return { persona, salario: 0, gastosFijos: [], cuotas: [], reservas: [], modo: 'salario', ingresos: [], gastosSueltos: [] };
+  return { persona, salario: 0, gastosFijos: [], cuotas: [], reservas: [], modo: 'salario', ingresos: [], gastosSueltos: [], salariosExtra: [] };
 }
 
 // Estimación del autónomo/negocio: ingresos previstos por mes y del año,
@@ -181,9 +190,13 @@ export function resumenSalario(s: SalarioPersona) {
   const gastosSueltos = (s.gastosSueltos || [])
     .filter((g) => (g.fecha || '').startsWith(mesActual))
     .reduce((t, g) => t + (Number(g.importe) || 0), 0);
-  const salario = Number(s.salario) || 0;
+  const salarioPrincipal = Number(s.salario) || 0;
+  const salariosExtra = (s.salariosExtra || []).reduce((t, x) => t + (Number(x.importe) || 0), 0);
+  const salario = salarioPrincipal + salariosExtra; // total de ingresos por salarios
   return {
     salario,
+    salarioPrincipal,
+    salariosExtra,
     gastosFijos,
     cuotas,
     reservas,
