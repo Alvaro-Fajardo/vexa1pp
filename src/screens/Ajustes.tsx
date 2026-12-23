@@ -23,6 +23,7 @@ import {
   cargarConfigSync,
   cerrarSesionSync,
   crearCuentaSync,
+  enviarRecuperacionClave,
   guardarConfigSync,
   iniciarSesionSync,
   subirCopiaSync,
@@ -292,6 +293,29 @@ export default function Ajustes({
         title: 'Sincronización conectada',
         message:
           'Ya puedes subir tu copia a la nube. En otro dispositivo, conecta la misma cuenta y baja la copia.',
+      });
+    } catch (e) {
+      errorSync(e);
+    } finally {
+      setSyncOcupado(false);
+    }
+  };
+
+  const recuperarClave = async () => {
+    if (!syncEmail.trim()) {
+      setAviso({
+        title: 'Falta tu correo',
+        message: 'Escribe primero el correo de tu cuenta VEXA y después toca «¿Olvidaste tu clave?».',
+      });
+      return;
+    }
+    setSyncOcupado(true);
+    try {
+      await enviarRecuperacionClave(syncEmail, syncUrl, syncKey);
+      setAviso({
+        title: 'Correo enviado',
+        message:
+          'Revisa tu correo y pulsa el enlace para crear una clave nueva. Usa el enlace del correo más reciente: los anteriores dejan de valer.',
       });
     } catch (e) {
       errorSync(e);
@@ -1260,6 +1284,19 @@ export default function Ajustes({
               Crear cuenta
             </button>
           </div>
+          <button
+            type="button"
+            className="btn sec"
+            style={{ height: 56, fontSize: 17 }}
+            disabled={syncOcupado}
+            onClick={() => void recuperarClave()}
+          >
+            🔑 ¿Olvidaste tu clave?
+          </button>
+          <p className="gris pequeno" style={{ margin: '6px 0 0' }}>
+            Escribe tu correo arriba y toca este botón: te llegará un correo con un enlace para
+            crear una clave nueva.
+          </p>
         </>
       )}
 
