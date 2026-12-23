@@ -93,14 +93,14 @@ export default function RecuperarClave({
                 onChange={(e) => setClave(e.target.value)}
                 autoComplete="new-password"
                 autoCapitalize="none"
-                style={{ height: 54, fontSize: 18, flex: 1, minWidth: 0 }}
+                style={{ height: 54, fontSize: 18, flex: '1 1 auto', width: 'auto', minWidth: 0 }}
               />
               <button
                 type="button"
                 className="btn sec"
                 aria-label={verClave ? 'Ocultar clave nueva' : 'Ver clave nueva'}
                 aria-pressed={verClave}
-                style={{ height: 54, minWidth: 118, fontSize: 17 }}
+                style={{ height: 54, width: 90, flex: '0 0 90px', marginTop: 0, fontSize: 16, padding: '0 6px' }}
                 onClick={() => setVerClave((v) => !v)}
               >
                 {verClave ? '🙈 Ocultar' : '👁️ Ver'}
@@ -116,14 +116,14 @@ export default function RecuperarClave({
                 onChange={(e) => setClave2(e.target.value)}
                 autoComplete="new-password"
                 autoCapitalize="none"
-                style={{ height: 54, fontSize: 18, flex: 1, minWidth: 0 }}
+                style={{ height: 54, fontSize: 18, flex: '1 1 auto', width: 'auto', minWidth: 0 }}
               />
               <button
                 type="button"
                 className="btn sec"
                 aria-label={verClave2 ? 'Ocultar clave repetida' : 'Ver clave repetida'}
                 aria-pressed={verClave2}
-                style={{ height: 54, minWidth: 118, fontSize: 17 }}
+                style={{ height: 54, width: 90, flex: '0 0 90px', marginTop: 0, fontSize: 16, padding: '0 6px' }}
                 onClick={() => setVerClave2((v) => !v)}
               >
                 {verClave2 ? '🙈 Ocultar' : '👁️ Ver'}

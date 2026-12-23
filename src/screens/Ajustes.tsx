@@ -1266,14 +1266,14 @@ export default function Ajustes({
                 onChange={(e) => setSyncPass(e.target.value)}
                 autoComplete="current-password"
                 autoCapitalize="none"
-                style={{ flex: 1, minWidth: 0 }}
+                style={{ height: 54, fontSize: 18, flex: '1 1 auto', width: 'auto', minWidth: 0 }}
               />
               <button
                 type="button"
                 className="btn sec"
                 aria-label={verSyncPass ? 'Ocultar contraseña' : 'Ver contraseña'}
                 aria-pressed={verSyncPass}
-                style={{ minWidth: 118, fontSize: 17 }}
+                style={{ height: 54, width: 90, flex: '0 0 90px', marginTop: 0, fontSize: 16, padding: '0 6px' }}
                 onClick={() => setVerSyncPass((v) => !v)}
               >
                 {verSyncPass ? '🙈 Ocultar' : '👁️ Ver'}
