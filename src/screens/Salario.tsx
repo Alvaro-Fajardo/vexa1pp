@@ -9,6 +9,7 @@ import {
   IngresoPrevisto,
   MESES,
   Reserva,
+  SalarioExtra,
   SalarioPersona,
   TipoIngreso,
   eur2,
@@ -298,6 +299,17 @@ function filasDePersona(datos: SalarioPersona): FilaRegistro[] {
       importe: Number(datos.salario) || 0,
     },
   ];
+  for (const x of datos.salariosExtra || []) {
+    filas.push({
+      clave: `salario-extra-${x.id}`,
+      persona: datos.persona,
+      tipo: 'Salario',
+      concepto: x.concepto || 'Salario extra sin nombre',
+      detalle: 'Salario extra de cada mes: suma en el total de ingresos',
+      importe: Number(x.importe) || 0,
+      fecha: x.creadoEn,
+    });
+  }
   for (const g of datos.gastosFijos) {
     filas.push({
       clave: `gasto-${g.id}`,
@@ -376,7 +388,7 @@ function filasDePersona(datos: SalarioPersona): FilaRegistro[] {
     persona: datos.persona,
     tipo: 'Resto',
     concepto: `Le queda para gastar a ${datos.persona}`,
-    detalle: `Salario ${eur2(r.salario)} − gastos ${eur2(r.gastosFijos)} − cuotas ${eur2(r.cuotas)} − reservas ${eur2(r.reservas)} − gastos sueltos del mes ${eur2(r.gastosSueltos)}`,
+    detalle: `Salarios ${eur2(r.salario)} − gastos ${eur2(r.gastosFijos)} − cuotas ${eur2(r.cuotas)} − reservas ${eur2(r.reservas)} − gastos sueltos del mes ${eur2(r.gastosSueltos)}`,
     importe: r.resto,
   });
   return filas;
@@ -565,6 +577,10 @@ export default function Salario({
   const cambiar = (patch: Partial<SalarioPersona>) =>
     onCambiar(persona, { ...actual, ...patch, persona });
 
+  const cambiarSalarioExtra = (id: string, patch: Partial<SalarioExtra>) =>
+    cambiar({
+      salariosExtra: (actual.salariosExtra || []).map((x) => (x.id === id ? { ...x, ...patch } : x)),
+    });
   const cambiarGasto = (id: string, patch: Partial<GastoFijo>) =>
     cambiar({
       gastosFijos: actual.gastosFijos.map((g) => (g.id === id ? { ...g, ...patch } : g)),
@@ -697,7 +713,7 @@ export default function Salario({
           </div>
           <div className="v">{eur2(r.resto)}</div>
           <div className="x">
-            Salario {eur2(r.salario)} − gastos fijos {eur2(r.gastosFijos)} − cuotas{' '}
+            Salarios {eur2(r.salario)} − gastos fijos {eur2(r.gastosFijos)} − cuotas{' '}
             {eur2(r.cuotas)} − reservas {eur2(r.reservas)} − gastos sueltos {eur2(r.gastosSueltos)}
           </div>
         </div>
@@ -718,6 +734,56 @@ export default function Salario({
               onChange={(v) => cambiar({ salario: v })}
             />
           </Campo>
+          <p className="gris pequeno">
+            ¿Entra otro salario en casa? Añade el segundo, el tercero y los que hagan falta:
+            se suman al principal para llevar el cómputo familiar del mes.
+          </p>
+          {(actual.salariosExtra || []).map((x, idx) => (
+            <div key={x.id} style={tarjeta}>
+              <Campo label={`Salario extra ${idx + 2} (de quién o de qué es)`}>
+                <input
+                  type="text"
+                  aria-label="Concepto del salario extra"
+                  placeholder="Ej.: Salario de Adriana / Pensión / Segundo trabajo"
+                  value={x.concepto}
+                  onChange={(e) => cambiarSalarioExtra(x.id, { concepto: e.target.value })}
+                />
+              </Campo>
+              <Campo label="Importe al mes (€)">
+                <ImporteInput
+                  etiqueta={`Importe de ${x.concepto || 'salario extra'}`}
+                  valor={x.importe}
+                  onChange={(v) => cambiarSalarioExtra(x.id, { importe: v })}
+                />
+              </Campo>
+              <button
+                type="button"
+                className="btn rojo"
+                onClick={() => {
+                  if (window.confirm(`¿Borrar el salario «${x.concepto || 'sin nombre'}» de ${eur2(x.importe)} al mes?`)) {
+                    cambiar({ salariosExtra: (actual.salariosExtra || []).filter((y) => y.id !== x.id) });
+                  }
+                }}
+              >
+                🗑️ Borrar este salario
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              cambiar({
+                salariosExtra: [
+                  ...(actual.salariosExtra || []),
+                  { id: nuevoId(), concepto: '', importe: 0, creadoEn: new Date().toISOString() },
+                ],
+              })
+            }
+          >
+            + Añadir salario
+          </button>
+          {filaResumen('Total ingresos (todos los salarios)', r.salario, false)}
         </>
       ) : (
         <>
@@ -1133,7 +1199,9 @@ export default function Salario({
             </div>
           </>
         ) : null}
-        {modo === 'salario' ? filaResumen('Salario', r.salario, false) : null}
+        {modo === 'salario' ? filaResumen('Salario principal', r.salarioPrincipal, false) : null}
+        {modo === 'salario' && r.salariosExtra > 0 ? filaResumen('Salarios extra', r.salariosExtra, false) : null}
+        {modo === 'salario' ? filaResumen('Total ingresos', r.salario, false) : null}
         {modo === 'salario' ? (
           <>
             {filaResumen('Gastos fijos', r.gastosFijos)}
