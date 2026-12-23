@@ -265,6 +265,7 @@ export default function Ajustes({
   const [syncKey, setSyncKey] = useState(() => cargarConfigSync()?.anonKey || '');
   const [syncEmail, setSyncEmail] = useState(() => cargarConfigSync()?.email || '');
   const [syncPass, setSyncPass] = useState('');
+  const [verSyncPass, setVerSyncPass] = useState(false);
   const [syncOcupado, setSyncOcupado] = useState(false);
   const [bajarPendiente, setBajarPendiente] = useState(false);
 
@@ -1258,11 +1259,26 @@ export default function Ajustes({
           </label>
           <label className="campo">
             <span>Contraseña</span>
-            <input
-              type="password"
-              value={syncPass}
-              onChange={(e) => setSyncPass(e.target.value)}
-            />
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input
+                type={verSyncPass ? 'text' : 'password'}
+                value={syncPass}
+                onChange={(e) => setSyncPass(e.target.value)}
+                autoComplete="current-password"
+                autoCapitalize="none"
+                style={{ flex: 1, minWidth: 0 }}
+              />
+              <button
+                type="button"
+                className="btn sec"
+                aria-label={verSyncPass ? 'Ocultar contraseña' : 'Ver contraseña'}
+                aria-pressed={verSyncPass}
+                style={{ minWidth: 118, fontSize: 17 }}
+                onClick={() => setVerSyncPass((v) => !v)}
+              >
+                {verSyncPass ? '🙈 Ocultar' : '👁️ Ver'}
+              </button>
+            </div>
           </label>
           <div style={{ display: 'flex', gap: 8 }}>
             <button

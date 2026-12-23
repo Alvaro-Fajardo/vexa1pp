@@ -15,6 +15,8 @@ export default function RecuperarClave({
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
   const [hecho, setHecho] = useState(false);
+  const [verClave, setVerClave] = useState(false);
+  const [verClave2, setVerClave2] = useState(false);
 
   const terminar = () => {
     limpiarHashRecuperacion();
@@ -80,27 +82,53 @@ export default function RecuperarClave({
       ) : (
         <>
           <p style={{ fontSize: 17, lineHeight: 1.5 }}>
-            Escribe tu clave nueva dos veces y toca el botón grande de abajo.
+            Escribe tu clave nueva dos veces. Toca «👁️ Ver» junto a cada casilla para comprobar lo que escribes, y luego el botón grande de abajo.
           </p>
           <label className="campo">
             <span style={{ fontSize: 16 }}>Clave nueva</span>
-            <input
-              type="password"
-              value={clave}
-              onChange={(e) => setClave(e.target.value)}
-              autoComplete="new-password"
-              style={{ height: 54, fontSize: 18 }}
-            />
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input
+                type={verClave ? 'text' : 'password'}
+                value={clave}
+                onChange={(e) => setClave(e.target.value)}
+                autoComplete="new-password"
+                autoCapitalize="none"
+                style={{ height: 54, fontSize: 18, flex: 1, minWidth: 0 }}
+              />
+              <button
+                type="button"
+                className="btn sec"
+                aria-label={verClave ? 'Ocultar clave nueva' : 'Ver clave nueva'}
+                aria-pressed={verClave}
+                style={{ height: 54, minWidth: 118, fontSize: 17 }}
+                onClick={() => setVerClave((v) => !v)}
+              >
+                {verClave ? '🙈 Ocultar' : '👁️ Ver'}
+              </button>
+            </div>
           </label>
           <label className="campo">
             <span style={{ fontSize: 16 }}>Repite la clave nueva</span>
-            <input
-              type="password"
-              value={clave2}
-              onChange={(e) => setClave2(e.target.value)}
-              autoComplete="new-password"
-              style={{ height: 54, fontSize: 18 }}
-            />
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input
+                type={verClave2 ? 'text' : 'password'}
+                value={clave2}
+                onChange={(e) => setClave2(e.target.value)}
+                autoComplete="new-password"
+                autoCapitalize="none"
+                style={{ height: 54, fontSize: 18, flex: 1, minWidth: 0 }}
+              />
+              <button
+                type="button"
+                className="btn sec"
+                aria-label={verClave2 ? 'Ocultar clave repetida' : 'Ver clave repetida'}
+                aria-pressed={verClave2}
+                style={{ height: 54, minWidth: 118, fontSize: 17 }}
+                onClick={() => setVerClave2((v) => !v)}
+              >
+                {verClave2 ? '🙈 Ocultar' : '👁️ Ver'}
+              </button>
+            </div>
           </label>
           {error && (
             <p
