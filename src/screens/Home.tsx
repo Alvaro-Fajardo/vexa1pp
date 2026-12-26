@@ -1,4 +1,5 @@
 import { AlertTriangle } from 'lucide-react';
+import ComprarVexaPro from '../components/ComprarVexaPro';
 import { Resumen, Tile } from '../components';
 import { PWAInstallButton } from '../pwa/PWAComponents';
 import { usePWAInstall } from '../pwa/usePWAInstall';
@@ -55,14 +56,17 @@ export default function Home({
         </button>
       </div>
       {pruebaExpirada && !licenciaActivada && (
-        <button
-          type="button"
-          className="btn"
-          style={{ marginBottom: 12, minHeight: 56, fontSize: 17 }}
-          onClick={irAjustes}
-        >
-          🔑 Activar VEXA Pro con mi clave
-        </button>
+        <>
+          <ComprarVexaPro compacto />
+          <button
+            type="button"
+            className="btn sec"
+            style={{ marginBottom: 12, minHeight: 56, fontSize: 17 }}
+            onClick={irAjustes}
+          >
+            🔑 Ya tengo mi clave: activar VEXA Pro
+          </button>
+        </>
       )}
       <Resumen titulo="Pendiente hasta fin de año" valor={eur(total)} />
       {!isInstalled && isInstallable && (

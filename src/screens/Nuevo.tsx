@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Camera, FileUp, Lock, Wrench } from 'lucide-react';
 import { Campo, Lista, Segmentado } from '../components';
 import { CameraModal } from '../components/CameraModal';
+import ComprarVexaPro from '../components/ComprarVexaPro';
 import SelectorFechas from '../SelectorFechas';
 import { extraerDatos, guardarDoc, leerTextoFactura, reducirImagen } from '../archivos';
 import {
@@ -426,6 +427,7 @@ export default function Nuevo({
             {!cita && ' Solo puedes crear recordatorios o citas sin documentos adjuntos.'} Para
             seguir sin límite, activa tu clave en <b>Ajustes → 🔑 Activar VEXA Pro</b>.
           </p>
+          <ComprarVexaPro compacto />
         </div>
       ) : (
         <p className="gris pequeno" style={{ margin: '0 0 10px' }}>

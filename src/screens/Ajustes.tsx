@@ -29,6 +29,7 @@ import {
   subirCopiaSync,
 } from '../sincronizacion';
 import { CameraModal } from '../components/CameraModal';
+import ComprarVexaPro from '../components/ComprarVexaPro';
 import { DialogModal } from '../components/DialogModal';
 import { DocViewerModal } from '../components/DocViewerModal';
 import { PWAInstallButton } from '../pwa/PWAComponents';
@@ -487,6 +488,8 @@ export default function Ajustes({
               </div>
             </div>
           </div>
+
+          <ComprarVexaPro />
 
           <div
             style={{

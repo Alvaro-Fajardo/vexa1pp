@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { BellRing } from 'lucide-react';
 import { borrarDoc, guardarDoc, reducirImagen, urlDoc } from '../archivos';
 import { CameraModal } from '../components/CameraModal';
+import ComprarVexaPro from '../components/ComprarVexaPro';
 import { DialogModal } from '../components/DialogModal';
 import { DocViewerModal } from '../components/DocViewerModal';
 import { descargarAlarmaICS, etiquetaAlarmaMovil } from '../ics';
@@ -353,6 +354,7 @@ export default function Ficha({
           Tu prueba de 15 días ha finalizado. La cámara y la subida de nuevos documentos están
           cerradas. Puedes seguir consultando o descargando los que ya guardaste. Para seguir sin
           límite, activa tu clave en <b>Ajustes → 🔑 Activar VEXA Pro</b>.
+          <ComprarVexaPro compacto />
         </div>
       ) : (
         <>
