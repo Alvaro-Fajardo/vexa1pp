@@ -65,7 +65,7 @@ VEXA reúne en un solo sitio:
 - No envía avisos automáticos por sí sola cuando la aplicación está cerrada. Para que el móvil avise hay que descargar el archivo de calendario `.ics` de cada registro y abrirlo/guardarlo en el calendario del teléfono.
 - No paga facturas ni se conecta con el banco.
 - La pantalla inicial de acceso es, en la versión revisada, una **demostración**: no comprueba de verdad el correo, la passkey ni el código de dos pasos.
-- El pago no se hace dentro de la app: VEXA Pro se activa con la clave que te entreguen al comprar (ver 2.5).
+- El pago no se hace dentro de la app: VEXA Pro cuesta **14,99 € de por vida**, pago único sin suscripción, y se pide con el botón **«✉️ Quiero comprar VEXA Pro»** de Ajustes. Tras confirmar el pago recibes tu clave personal por correo y la activas en la app (ver 2.6).
 - Las filas **«Passkey»**, **«Verificación en 2 pasos»**, **«Bloqueo con huella»** y **«Dispositivos y sesiones»** de Ajustes tampoco activan todavía esas funciones, aunque las tres primeras pongan «Activada» o «Activado».
 
 ---
@@ -159,11 +159,20 @@ Cuando la prueba termina:
 - Se pueden seguir consultando y descargando los documentos ya guardados.
 - Se pueden crear citas o recordatorios sin documentos adjuntos.
 - No se pueden crear nuevos gastos/facturas desde Nuevo registro.
-- Para seguir sin límite, activa **VEXA Pro** con tu clave de compra (ver abajo).
+- Para seguir sin límite, compra **VEXA Pro** (ver abajo) y activa tu clave.
 
-### 2.6 Activar VEXA Pro con tu clave
+### 2.6 Comprar VEXA Pro y activar tu clave
 
-Si compras VEXA, te entregan una clave larga que empieza por **VEXA-**. Cada clave sirve para **un solo móvil**. Puedes activarla durante la prueba o cuando termine:
+**VEXA Pro cuesta 14,99 € de por vida**: pago único, sin suscripción. Tu clave es personal y sirve para **un solo dispositivo**.
+
+Para comprarla:
+
+1. Toca **«Ajustes»** en la barra inferior.
+2. En **«Comprar VEXA Pro — 14,99 € de por vida»**, toca el botón grande **«✉️ Quiero comprar VEXA Pro»**. Se abrirá un correo ya escrito.
+3. Pon tu nombre y el correo donde quieres recibir la clave, y envíalo.
+4. Te confirmaremos cómo pagar. Tras confirmar el pago, recibirás tu clave por correo con los pasos de activación.
+
+La clave es larga y empieza por **VEXA-**. Puedes activarla durante la prueba o cuando termine:
 
 1. Toca **«Ajustes»** en la barra inferior.
 2. En **«🔑 Activar VEXA Pro»**, pega la clave entera en el cuadro grande **«Tu clave de activación»**.
@@ -1407,7 +1416,7 @@ Al final toca **«‹ Volver a Salario»**.
 
 Toca **«Ajustes»** en la barra inferior.
 
-Arriba se ve el estado de la prueba y el cuadro **«🔑 Activar VEXA Pro»** para pegar tu clave de compra (o **«✅ VEXA Pro activado»** si ya la activaste). Después, **«Aplicación»** puede mostrar el botón de instalación.
+Arriba se ve el estado de la prueba, el cuadro **«Comprar VEXA Pro — 14,99 € de por vida»** con el botón **«✉️ Quiero comprar VEXA Pro»** y el cuadro **«🔑 Activar VEXA Pro»** para pegar tu clave de compra (o **«✅ VEXA Pro activado»** si ya la activaste). Después, **«Aplicación»** puede mostrar el botón de instalación.
 
 ### 15.1 Añadir una persona o mascota
 
