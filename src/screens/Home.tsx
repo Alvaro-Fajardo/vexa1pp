@@ -1,14 +1,12 @@
-import { AlertTriangle } from 'lucide-react';
 import ComprarVexaPro from '../components/ComprarVexaPro';
 import { Resumen, Tile } from '../components';
 import { PWAInstallButton } from '../pwa/PWAComponents';
-import { usePWAInstall } from '../pwa/usePWAInstall';
 import { Registro, esRegistroCompletado, eur, hoy, suma } from '../store';
 
 export default function Home({
   registros,
   abrir,
-  abrirSOS,
+  nuevo,
   diasRestantes,
   pruebaExpirada,
   licenciaActivada,
@@ -16,13 +14,12 @@ export default function Home({
 }: {
   registros: Registro[];
   abrir: (id: string) => void;
-  abrirSOS: () => void;
+  nuevo: () => void;
   diasRestantes: number;
   pruebaExpirada: boolean;
   licenciaActivada: boolean;
   irAjustes: () => void;
 }) {
-  const { isInstallable, isInstalled } = usePWAInstall();
   const h = hoy();
   const pendientes = registros
     .filter((r) => !esRegistroCompletado(r, h))
@@ -44,16 +41,9 @@ export default function Home({
                   } de uso gratis`}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={abrirSOS}
-          className="btn rojo peq"
-          style={{ marginBottom: 14 }}
-          aria-label="Abrir alerta SOS y ficha de emergencia"
-        >
-          <AlertTriangle size={16} />
-          SOS
-        </button>
+        <div style={{ marginBottom: 14, flex: 'none' }}>
+          <PWAInstallButton compact />
+        </div>
       </div>
       {pruebaExpirada && !licenciaActivada && (
         <>
@@ -69,11 +59,14 @@ export default function Home({
         </>
       )}
       <Resumen titulo="Pendiente hasta fin de año" valor={eur(total)} />
-      {!isInstalled && isInstallable && (
-        <div style={{ marginTop: 12 }}>
-          <PWAInstallButton />
-        </div>
-      )}
+      <button
+        type="button"
+        className="btn"
+        style={{ marginTop: 12, minHeight: 56, fontSize: 17 }}
+        onClick={nuevo}
+      >
+        + Nuevo registro
+      </button>
       <h2>Próximos vencimientos</h2>
       {pendientes.length === 0 && <p className="gris">No tienes nada pendiente.</p>}
       {pendientes.slice(0, 4).map((r) => (
