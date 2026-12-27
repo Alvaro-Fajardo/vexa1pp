@@ -6,6 +6,7 @@ import {
   DocMeta,
   GastoFijo,
   GastoSuelto,
+  IngresoDetalle,
   Reserva,
   SalarioExtra,
   SalarioPersona,
@@ -369,6 +370,17 @@ function filasDePersona(datos: SalarioPersona): FilaRegistro[] {
       fecha: i.fecha,
     });
   }
+  for (const i of datos.ingresosDetalle || []) {
+    filas.push({
+      clave: `detalle-${i.id}`,
+      persona: datos.persona,
+      tipo: 'Ingreso',
+      concepto: i.concepto,
+      detalle: `${i.tipo === 'venta' ? 'Venta' : i.tipo === 'salario' ? 'Salario apuntado' : i.tipo === 'otro' ? 'Otra cosa' : i.tipo}${i.contraparte ? ` · ${i.contraparte}` : ''}${i.lugar ? ` · ${i.lugar}` : ''}${i.bruto ? ` · bruto ${eur2(i.bruto)}` : ''}${i.descuentos ? ` · descuentos ${eur2(i.descuentos)}` : ''}`,
+      importe: Number(i.importe) || 0,
+      fecha: i.fecha,
+    });
+  }
   const r = resumenSalario(datos);
   if (datos.modo === 'autonomo') {
     const a = resumenAutonomo(datos);
@@ -563,6 +575,20 @@ export default function Salario({
   const [persona, setPersona] = useState('Yo');
   const [nuevaPersona, setNuevaPersona] = useState('');
   const [verRegistro, setVerRegistro] = useState(false);
+  // Formulario de ingreso según el tipo elegido en el desplegable
+  const [tipoIngresoSel, setTipoIngresoSel] = useState('');
+  const [nombreTipoNuevo, setNombreTipoNuevo] = useState('');
+  const [ingConcepto, setIngConcepto] = useState('');
+  const [ingContraparte, setIngContraparte] = useState('');
+  const [ingPersona, setIngPersona] = useState('');
+  const [ingImporte, setIngImporte] = useState(0);
+  const [ingBruto, setIngBruto] = useState(0);
+  const [ingNeto, setIngNeto] = useState(0);
+  const [ingDescuentos, setIngDescuentos] = useState(0);
+  const [ingFecha, setIngFecha] = useState(hoy());
+  const [ingLugar, setIngLugar] = useState('');
+  const [ingNota, setIngNota] = useState('');
+  const [ingError, setIngError] = useState('');
   const actual: SalarioPersona = salarios[persona] || salarioVacio(persona);
   const r = resumenSalario(actual);
   const sueltosMes = (actual.gastosSueltos || [])
@@ -588,6 +614,86 @@ export default function Salario({
     cambiar({
       gastosSueltos: (actual.gastosSueltos || []).map((g) => (g.id === id ? { ...g, ...patch } : g)),
     });
+
+  const crearTipoIngresoPropio = () => {
+    const nombre = nombreTipoNuevo.trim();
+    if (!nombre) {
+      setIngError('Escribe el nombre del nuevo formulario de ingreso.');
+      return;
+    }
+    const existentes = actual.tiposIngresoPropios || [];
+    if (!existentes.some((t) => t.toLowerCase() === nombre.toLowerCase())) {
+      cambiar({ tiposIngresoPropios: [...existentes, nombre] });
+    }
+    setTipoIngresoSel(`propio:${nombre}`);
+    setNombreTipoNuevo('');
+    setIngError('');
+  };
+
+  const guardarIngreso = () => {
+    const esPropio = tipoIngresoSel.startsWith('propio:');
+    const tipo = esPropio ? tipoIngresoSel.slice('propio:'.length) : tipoIngresoSel;
+    if (!tipo) {
+      setIngError('Elige primero el tipo de ingreso en el desplegable.');
+      return;
+    }
+    let detalle: IngresoDetalle;
+    let patch: Partial<SalarioPersona> = {};
+    if (tipo === 'venta') {
+      if (!ingConcepto.trim() || ingImporte <= 0) {
+        setIngError('En una venta hace falta qué vendiste y el precio.');
+        return;
+      }
+      detalle = {
+        id: nuevoId(), tipo, concepto: ingConcepto.trim(), persona,
+        contraparte: ingContraparte.trim() || undefined, importe: ingImporte,
+        fecha: ingFecha || hoy(), lugar: ingLugar.trim() || undefined,
+        nota: ingNota.trim() || undefined, creadoEn: new Date().toISOString(),
+      };
+    } else if (tipo === 'salario') {
+      const nombre = ingPersona.trim() || persona;
+      const neto = ingNeto > 0 ? ingNeto : Math.max(ingBruto - ingDescuentos, 0);
+      if (neto <= 0) {
+        setIngError('En un salario hace falta el importe neto (o el bruto y los descuentos).');
+        return;
+      }
+      detalle = {
+        id: nuevoId(), tipo, concepto: `Salario de ${nombre}`, persona: nombre,
+        importe: neto, bruto: ingBruto || undefined, neto,
+        descuentos: ingDescuentos || (ingBruto > neto ? ingBruto - neto : undefined),
+        fecha: ingFecha || hoy(), nota: ingNota.trim() || undefined,
+        creadoEn: new Date().toISOString(),
+      };
+      // El neto queda como salario del mes de esa persona para el pronóstico
+      if (nombre === persona) {
+        patch = { salario: neto };
+      } else {
+        const extras = actual.salariosExtra || [];
+        const conceptoExtra = `Salario de ${nombre}`;
+        patch = {
+          salariosExtra: extras.some((x) => x.concepto === conceptoExtra)
+            ? extras.map((x) => (x.concepto === conceptoExtra ? { ...x, importe: neto } : x))
+            : [...extras, { id: nuevoId(), concepto: conceptoExtra, importe: neto, creadoEn: new Date().toISOString() }],
+        };
+      }
+    } else {
+      if (!ingConcepto.trim() || ingImporte <= 0) {
+        setIngError('Hace falta el concepto y el importe del ingreso.');
+        return;
+      }
+      detalle = {
+        id: nuevoId(), tipo, concepto: ingConcepto.trim(), persona,
+        contraparte: ingContraparte.trim() || undefined, importe: ingImporte,
+        fecha: ingFecha || hoy(), lugar: ingLugar.trim() || undefined,
+        nota: ingNota.trim() || undefined, creadoEn: new Date().toISOString(),
+      };
+    }
+    cambiar({ ...patch, ingresosDetalle: [detalle, ...(actual.ingresosDetalle || [])] });
+    setIngConcepto(''); setIngContraparte(''); setIngPersona('');
+    setIngImporte(0); setIngBruto(0); setIngNeto(0); setIngDescuentos(0);
+    setIngFecha(hoy()); setIngLugar(''); setIngNota(''); setIngError('');
+  };
+
   const anadirPersona = () => {
     const n = nuevaPersona.trim();
     if (!n) return;
@@ -653,6 +759,170 @@ export default function Salario({
         </button>
       </div>
 
+      <h2>Añadir un ingreso</h2>
+      <Campo label="Tipo de ingreso">
+        <select
+          value={tipoIngresoSel}
+          onChange={(e) => {
+            setTipoIngresoSel(e.target.value);
+            setIngError('');
+          }}
+          aria-label="Tipo de ingreso"
+        >
+          <option value="">Elige el tipo de ingreso…</option>
+          <option value="venta">Venta</option>
+          <option value="salario">Salario</option>
+          <option value="otro">Otra cosa</option>
+          {(actual.tiposIngresoPropios || []).map((t) => (
+            <option key={t} value={`propio:${t}`}>
+              {t}
+            </option>
+          ))}
+        </select>
+      </Campo>
+
+      <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+        <input
+          type="text"
+          aria-label="Nombre del nuevo formulario de ingreso"
+          placeholder="Nombre de otro formulario (ej. Alquiler)"
+          value={nombreTipoNuevo}
+          onChange={(e) => setNombreTipoNuevo(e.target.value)}
+        />
+        <button
+          type="button"
+          className="btn sec peq"
+          style={{ height: 46 }}
+          onClick={crearTipoIngresoPropio}
+        >
+          + Crear otro formulario
+        </button>
+      </div>
+
+      {tipoIngresoSel === 'venta' && (
+        <div style={tarjeta}>
+          <Campo label="¿Qué vendiste?">
+            <input value={ingConcepto} onChange={(e) => setIngConcepto(e.target.value)} placeholder="Ej. Bicicleta, sofá, móvil…" />
+          </Campo>
+          <Campo label="¿A quién se lo vendiste?">
+            <input value={ingContraparte} onChange={(e) => setIngContraparte(e.target.value)} placeholder="Nombre del comprador" />
+          </Campo>
+          <Campo label="Precio de venta (€)">
+            <ImporteInput key={`venta-precio-${(actual.ingresosDetalle || []).length}`} etiqueta="Precio de venta en euros" valor={ingImporte} onChange={setIngImporte} />
+          </Campo>
+          <Campo label="Fecha de la venta">
+            <input type="date" value={ingFecha} onChange={(e) => setIngFecha(e.target.value)} />
+          </Campo>
+          <Campo label="¿Dónde fue la venta?">
+            <input value={ingLugar} onChange={(e) => setIngLugar(e.target.value)} placeholder="Ej. Wallapop, mercadillo, en casa…" />
+          </Campo>
+          <Campo label="Nota (opcional)">
+            <input value={ingNota} onChange={(e) => setIngNota(e.target.value)} />
+          </Campo>
+        </div>
+      )}
+
+      {tipoIngresoSel === 'salario' && (
+        <div style={tarjeta}>
+          <Campo label="¿De quién es el salario? (nombre)">
+            <input value={ingPersona} onChange={(e) => setIngPersona(e.target.value)} placeholder={persona} />
+          </Campo>
+          <Campo label="Salario bruto (€)">
+            <ImporteInput key={`sal-bruto-${(actual.ingresosDetalle || []).length}`} etiqueta="Salario bruto en euros" valor={ingBruto} onChange={setIngBruto} />
+          </Campo>
+          <Campo label="Descuentos (€)">
+            <ImporteInput key={`sal-desc-${(actual.ingresosDetalle || []).length}`} etiqueta="Descuentos del salario en euros" valor={ingDescuentos} onChange={setIngDescuentos} />
+          </Campo>
+          <Campo label="Salario neto (€)">
+            <ImporteInput key={`sal-neto-${(actual.ingresosDetalle || []).length}`} etiqueta="Salario neto en euros" valor={ingNeto} onChange={setIngNeto} />
+          </Campo>
+          {ingBruto > 0 && (
+            <p className="gris pequeno">
+              Bruto {eur2(ingBruto)} − descuentos {eur2(ingDescuentos)} ={' '}
+              <b>{eur2(Math.max(ingBruto - ingDescuentos, 0))}</b>
+              {ingNeto > 0 && ingNeto !== Math.max(ingBruto - ingDescuentos, 0)
+                ? ` · neto apuntado: ${eur2(ingNeto)}`
+                : ''}
+            </p>
+          )}
+          <Campo label="Fecha del salario">
+            <input type="date" value={ingFecha} onChange={(e) => setIngFecha(e.target.value)} />
+          </Campo>
+          <Campo label="Nota (opcional)">
+            <input value={ingNota} onChange={(e) => setIngNota(e.target.value)} placeholder="Ej. Empresa, paga extra…" />
+          </Campo>
+        </div>
+      )}
+
+      {tipoIngresoSel !== '' && tipoIngresoSel !== 'venta' && tipoIngresoSel !== 'salario' && (
+        <div style={tarjeta}>
+          <Campo label={tipoIngresoSel === 'otro' ? '¿De qué es el ingreso?' : `Concepto (${tipoIngresoSel.replace('propio:', '')})`}>
+            <input value={ingConcepto} onChange={(e) => setIngConcepto(e.target.value)} placeholder="Ej. Devolución, regalo, alquiler cobrado…" />
+          </Campo>
+          <Campo label="Importe (€)">
+            <ImporteInput key={`otro-importe-${(actual.ingresosDetalle || []).length}`} etiqueta="Importe del ingreso en euros" valor={ingImporte} onChange={setIngImporte} />
+          </Campo>
+          <Campo label="¿De quién viene? (opcional)">
+            <input value={ingContraparte} onChange={(e) => setIngContraparte(e.target.value)} />
+          </Campo>
+          <Campo label="Fecha">
+            <input type="date" value={ingFecha} onChange={(e) => setIngFecha(e.target.value)} />
+          </Campo>
+          <Campo label="¿Dónde? (opcional)">
+            <input value={ingLugar} onChange={(e) => setIngLugar(e.target.value)} />
+          </Campo>
+          <Campo label="Nota (opcional)">
+            <input value={ingNota} onChange={(e) => setIngNota(e.target.value)} />
+          </Campo>
+        </div>
+      )}
+
+      {ingError && <p className="aviso" role="alert">{ingError}</p>}
+      {tipoIngresoSel !== '' && (
+        <button type="button" className="btn" onClick={guardarIngreso}>
+          Guardar ingreso
+        </button>
+      )}
+
+      {(actual.ingresosDetalle || []).length > 0 && (
+        <>
+          <h2>Ingresos apuntados</h2>
+          {[...(actual.ingresosDetalle || [])]
+            .sort((a, b) => b.fecha.localeCompare(a.fecha))
+            .map((i) => (
+              <div key={i.id} style={{ ...tarjeta, padding: 12 }}>
+                <div className="fila" style={{ borderBottom: 0, alignItems: 'flex-start' }}>
+                  <span>
+                    <b>{i.concepto}</b>
+                    <br />
+                    <span className="pequeno gris">
+                      {i.tipo === 'venta' ? 'Venta' : i.tipo === 'salario' ? 'Salario' : i.tipo === 'otro' ? 'Otra cosa' : i.tipo}
+                      {' · '}{i.fecha}
+                      {i.contraparte ? ` · ${i.tipo === 'venta' ? 'Comprador' : 'De'}: ${i.contraparte}` : ''}
+                      {i.lugar ? ` · ${i.lugar}` : ''}
+                      {i.bruto ? ` · Bruto ${eur2(i.bruto)}` : ''}
+                      {i.descuentos ? ` · Descuentos ${eur2(i.descuentos)}` : ''}
+                      {i.nota ? ` · ${i.nota}` : ''}
+                    </span>
+                  </span>
+                  <b style={{ whiteSpace: 'nowrap' }}>+ {eur2(i.importe)}</b>
+                </div>
+                <button
+                  type="button"
+                  className="btn rojo peq"
+                  onClick={() => {
+                    if (window.confirm(`¿Borrar el ingreso «${i.concepto}» de ${eur2(i.importe)}?`)) {
+                      cambiar({ ingresosDetalle: (actual.ingresosDetalle || []).filter((x) => x.id !== i.id) });
+                    }
+                  }}
+                >
+                  🗑️ Borrar
+                </button>
+              </div>
+            ))}
+        </>
+      )}
+
       <div
         className="resumen"
         style={r.resto < 0 ? { background: 'var(--rojo)' } : undefined}
@@ -665,7 +935,7 @@ export default function Salario({
         </div>
         <div className="v">{eur2(r.resto)}</div>
         <div className="x">
-          Salarios {eur2(r.salario)} − gastos fijos {eur2(r.gastosFijos)} − cuotas{' '}
+          Ingresos {eur2(r.salario + r.otrosIngresos)} − gastos fijos {eur2(r.gastosFijos)} − cuotas{' '}
           {eur2(r.cuotas)} − reservas {eur2(r.reservas)} − gastos sueltos {eur2(r.gastosSueltos)}
         </div>
       </div>
@@ -1011,7 +1281,8 @@ export default function Salario({
       <div style={tarjeta}>
         {filaResumen('Salario principal', r.salarioPrincipal, false)}
         {r.salariosExtra > 0 ? filaResumen('Salarios extra', r.salariosExtra, false) : null}
-        {filaResumen('Total ingresos', r.salario, false)}
+        {r.otrosIngresos > 0 ? filaResumen('Ventas y otros ingresos de este mes', r.otrosIngresos, false) : null}
+        {filaResumen('Total ingresos', r.salario + r.otrosIngresos, false)}
             {filaResumen('Gastos fijos', r.gastosFijos)}
             {filaResumen('Cuotas de compras', r.cuotas)}
             {filaResumen('Reservas', r.reservas)}

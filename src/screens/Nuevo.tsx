@@ -12,13 +12,17 @@ import {
   DocMeta,
   INTERVENCIONES_TALLER,
   MIEMBROS,
+  FRECUENCIAS_GASTO_FIJO,
+  FrecuenciaGastoFijo,
   REPETICIONES,
+  TipoGasto,
   Registro,
   TIPOS_EVENTO_SALUD,
   TipoEventoSalud,
   VehiculoPerfil,
   hoy,
   nuevoId,
+  sumarDias,
   sumarMeses,
 } from '../store';
 
@@ -77,6 +81,8 @@ export default function Nuevo({
   const [tipoSalud, setTipoSalud] = useState<string>(SIN_TIPO_SALUD);
   const [observacionesSalud, setObservacionesSalud] = useState('');
   const [rep, setRep] = useState('No se repite');
+  const [tipoGasto, setTipoGasto] = useState<TipoGasto>('ocasional');
+  const [frecuencia, setFrecuencia] = useState<FrecuenciaGastoFijo>('Mensual');
   const [miembro, setMiembro] = useState('Toda la familia');
   const [creandoMiembro, setCreandoMiembro] = useState(false);
   const [nombreMiembro, setNombreMiembro] = useState('');
@@ -329,10 +335,22 @@ export default function Nuevo({
     }
 
     const tramos: string[][] = [dias];
-    if (rep === 'Mensual') {
+    if (!cita && tipoGasto === 'fijo') {
+      // Gasto fijo: se crean los vencimientos del próximo año según la frecuencia
+      if (frecuencia === 'Semanal') {
+        for (let i = 1; i <= 51; i++) tramos.push(dias.map((d) => sumarDias(d, 7 * i)));
+      } else if (frecuencia === 'Mensual') {
+        for (let i = 1; i <= 11; i++) tramos.push(dias.map((d) => sumarMeses(d, i)));
+      } else if (frecuencia === 'Trimestral') {
+        for (let i = 1; i <= 3; i++) tramos.push(dias.map((d) => sumarMeses(d, 3 * i)));
+      } else if (frecuencia === 'Semestral') {
+        tramos.push(dias.map((d) => sumarMeses(d, 6)));
+      } else if (frecuencia === 'Anual') {
+        tramos.push(dias.map((d) => sumarMeses(d, 12)));
+      }
+    } else if (rep === 'Mensual') {
       for (let i = 1; i <= 11; i++) tramos.push(dias.map((d) => sumarMeses(d, i)));
-    }
-    if (rep === 'Anual') {
+    } else if (rep === 'Anual') {
       tramos.push(dias.map((d) => sumarMeses(d, 12)));
     }
 
@@ -360,6 +378,8 @@ export default function Nuevo({
       hora: cita ? hora : null,
       nota: cita && nota.trim() ? nota.trim() : null,
       tipoSalud: saludTag,
+      tipoGasto: cita ? null : tipoGasto,
+      frecuencia: !cita && tipoGasto === 'fijo' ? frecuencia : null,
       observacionesSalud: obsSalud,
       docs: i === 0 ? docs : [],
     }));
@@ -480,7 +500,7 @@ export default function Nuevo({
         </div>
       ))}
 
-      <Campo label="Concepto">
+      <Campo label={cita ? 'Concepto' : 'Nombre del gasto'}>
         <input
           value={concepto}
           onChange={(e) => setConcepto(e.target.value)}
@@ -519,7 +539,7 @@ export default function Nuevo({
         </>
       )}
       {!cita && (
-        <Campo label="Importe (€)">
+        <Campo label="Monto del gasto (€)">
           <input
             inputMode="decimal"
             placeholder="0,00"
@@ -543,9 +563,38 @@ export default function Nuevo({
           </Campo>
         </>
       )}
-      <Campo label="Repetición">
-        <Lista valor={rep} opciones={REPETICIONES} onChange={setRep} />
-      </Campo>
+      {cita ? (
+        <Campo label="Repetición">
+          <Lista valor={rep} opciones={REPETICIONES} onChange={setRep} />
+        </Campo>
+      ) : (
+        <>
+          <Campo label="Tipo de gasto">
+            <select
+              value={tipoGasto}
+              onChange={(e) => setTipoGasto(e.target.value as TipoGasto)}
+              aria-label="Tipo de gasto"
+            >
+              <option value="ocasional">Gasto ocasional</option>
+              <option value="fijo">Gasto fijo</option>
+            </select>
+          </Campo>
+          {tipoGasto === 'fijo' && (
+            <Campo label="Frecuencia del gasto fijo">
+              <Lista
+                valor={frecuencia}
+                opciones={[...FRECUENCIAS_GASTO_FIJO]}
+                onChange={(v) => setFrecuencia(v as FrecuenciaGastoFijo)}
+              />
+            </Campo>
+          )}
+          <p className="gris pequeno" style={{ marginTop: 0 }}>
+            {tipoGasto === 'fijo'
+              ? `Se crearán los vencimientos ${frecuencia.toLowerCase()}es del próximo año desde la fecha de vencimiento elegida.`
+              : 'Gasto de una sola vez, en la fecha de vencimiento elegida.'}
+          </p>
+        </>
+      )}
       <Campo label="Asignar a persona">
         <Lista
           valor={creandoMiembro ? OTRO_MIEMBRO : miembro}

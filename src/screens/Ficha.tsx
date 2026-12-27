@@ -188,6 +188,8 @@ export default function Ficha({
       )}
       <div style={{ height: 14 }} />
       {fila('Categoría', g.categoria)}
+      {!g.esCita && g.tipoGasto &&
+        fila('Tipo de gasto', g.tipoGasto === 'fijo' ? `Fijo${g.frecuencia ? ` · ${g.frecuencia}` : ''}` : 'Ocasional')}
       {g.tipoSalud && fila('Tipo de salud', g.tipoSalud)}
       {g.tipoIntervencion && fila('Intervención', g.tipoIntervencion)}
       {g.kmIntervencion !== undefined &&

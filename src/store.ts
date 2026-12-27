@@ -116,6 +116,24 @@ export interface IngresoPrevisto {
   creadoEn?: string;
 }
 
+// Ingreso apuntado con el formulario de Ingresos: venta, salario, otra cosa
+// o un tipo creado por la persona usuaria con su propio nombre.
+export interface IngresoDetalle {
+  id: string;
+  tipo: string; // 'venta' | 'salario' | 'otro' | nombre propio
+  concepto: string; // qué se vendió, de qué es el ingreso…
+  persona?: string; // de quién es (salario) o quién lo recibe
+  contraparte?: string; // comprador en una venta, origen en otro ingreso
+  importe: number; // precio de venta, neto del salario o importe del ingreso
+  bruto?: number; // solo salario
+  neto?: number; // solo salario
+  descuentos?: number; // solo salario
+  fecha: string; // AAAA-MM-DD
+  lugar?: string; // dónde se vendió / dónde fue
+  nota?: string;
+  creadoEn?: string;
+}
+
 export interface SalarioPersona {
   persona: string;
   salario: number;
@@ -126,10 +144,12 @@ export interface SalarioPersona {
   ingresos?: IngresoPrevisto[]; // solo modo autónomo
   gastosSueltos?: GastoSuelto[]; // opcional: copias antiguas sin gastos sueltos
   salariosExtra?: SalarioExtra[]; // opcional: copias antiguas solo con salario principal
+  ingresosDetalle?: IngresoDetalle[]; // ventas, salarios apuntados y otros ingresos
+  tiposIngresoPropios?: string[]; // formularios de ingreso creados por la persona usuaria
 }
 
 export function salarioVacio(persona: string): SalarioPersona {
-  return { persona, salario: 0, gastosFijos: [], cuotas: [], reservas: [], modo: 'salario', ingresos: [], gastosSueltos: [], salariosExtra: [] };
+  return { persona, salario: 0, gastosFijos: [], cuotas: [], reservas: [], modo: 'salario', ingresos: [], gastosSueltos: [], salariosExtra: [], ingresosDetalle: [], tiposIngresoPropios: [] };
 }
 
 // Estimación del autónomo/negocio: ingresos previstos por mes y del año,
@@ -193,8 +213,12 @@ export function resumenSalario(s: SalarioPersona) {
   const salarioPrincipal = Number(s.salario) || 0;
   const salariosExtra = (s.salariosExtra || []).reduce((t, x) => t + (Number(x.importe) || 0), 0);
   const salario = salarioPrincipal + salariosExtra; // total de ingresos por salarios
+  const otrosIngresos = (s.ingresosDetalle || [])
+    .filter((i) => i.tipo !== 'salario' && (i.fecha || '').startsWith(mesActual))
+    .reduce((t, i) => t + (Number(i.importe) || 0), 0);
   return {
     salario,
+    otrosIngresos,
     salarioPrincipal,
     salariosExtra,
     gastosFijos,
@@ -202,7 +226,7 @@ export function resumenSalario(s: SalarioPersona) {
     reservas,
     gastosSueltos,
     totalDescuentos: gastosFijos + cuotas + reservas + gastosSueltos,
-    resto: salario - gastosFijos - cuotas - reservas - gastosSueltos,
+    resto: salario + otrosIngresos - gastosFijos - cuotas - reservas - gastosSueltos,
   };
 }
 
@@ -247,6 +271,8 @@ export interface Registro {
   tipoSalud?: TipoEventoSalud | null;
   observacionesSalud?: string | null;
   pendienteManual?: boolean;
+  tipoGasto?: TipoGasto | null; // fijo u ocasional (registros antiguos: sin marcar)
+  frecuencia?: FrecuenciaGastoFijo | null; // solo gasto fijo
   docs?: DocMeta[];
 }
 
@@ -294,6 +320,9 @@ export const CATS_CITA = ['Salud', 'Vehículos', 'Colegio', 'Mascotas', 'Trámit
 export const CATS_BASE = ['Vehículos', 'Hogar', 'Seguros', 'Ocio', 'Salud', 'Colegio', 'Mascotas', 'Trámites'];
 export const MIEMBROS = ['Toda la familia', 'Yo', 'Mascota'];
 export const REPETICIONES = ['No se repite', 'Mensual', 'Anual'];
+export type TipoGasto = 'fijo' | 'ocasional';
+export const FRECUENCIAS_GASTO_FIJO = ['Semanal', 'Mensual', 'Trimestral', 'Semestral', 'Anual'] as const;
+export type FrecuenciaGastoFijo = (typeof FRECUENCIAS_GASTO_FIJO)[number];
 
 // ---- Fechas (texto AAAA-MM-DD, sin problemas de zona horaria) ----
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -311,6 +340,12 @@ export const hoy = () => {
 export const fechaTxt = (s: string) => {
   const { y, m, d } = parse(s);
   return `${pad(d)}/${pad(m)}/${y}`;
+};
+
+export const sumarDias = (s: string, n: number) => {
+  const { y, m, d } = parse(s);
+  const t = new Date(y, m - 1, d + n);
+  return iso(t.getFullYear(), t.getMonth() + 1, t.getDate());
 };
 
 export const sumarMeses = (s: string, n: number) => {

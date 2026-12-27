@@ -195,6 +195,7 @@ export default function Registros({
   vehiculosPerfiles: Record<string, VehiculoPerfil>;
 }) {
   const [tipo, setTipo] = useState<'Todos' | 'Gastos' | 'Citas'>('Todos');
+  const [filtroGasto, setFiltroGasto] = useState<'Todos' | 'Fijos' | 'Ocasionales'>('Todos');
   const [cat, setCat] = useState('Todos');
   const [miembroFiltro, setMiembroFiltro] = useState('Todos');
   const [vehiculoFiltro, setVehiculoFiltro] = useState('Todos');
@@ -257,7 +258,14 @@ export default function Registros({
   ).length;
 
   const gastosPendientes = registros
-    .filter((r) => !r.esCita && !esRegistroCompletado(r, hoyIso) && coincideFiltros(r))
+    .filter(
+      (r) =>
+        !r.esCita &&
+        !esRegistroCompletado(r, hoyIso) &&
+        coincideFiltros(r) &&
+        (filtroGasto === 'Todos' ||
+          (filtroGasto === 'Fijos' ? r.tipoGasto === 'fijo' : r.tipoGasto !== 'fijo'))
+    )
     .sort((a, b) => a.fecha.localeCompare(b.fecha));
 
   const citasPendientes = registros
@@ -725,6 +733,12 @@ export default function Registros({
                 Guardar PDF
               </button>
             </div>
+            <Segmentado
+              peq
+              opciones={(['Todos', 'Fijos', 'Ocasionales'] as const).map((t) => ({ v: t, t }))}
+              valor={filtroGasto}
+              onChange={setFiltroGasto}
+            />
             <div style={{ display: 'flex', gap: 8, marginBottom: 6 }}>
               <button
                 type="button"
