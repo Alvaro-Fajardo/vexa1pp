@@ -372,7 +372,7 @@ export default function Registros({
             className="volver"
             onClick={() => setHistorialTipo(null)}
           >
-            ← Volver a Registros
+            ← Volver a Gastos
           </button>
 
           <div
@@ -569,7 +569,7 @@ export default function Registros({
   return (
     <>
       <div className={modalAbierto ? 'no-print' : undefined}>
-        <h1>Registros</h1>
+        <h1>Gastos</h1>
         <Segmentado
           opciones={(['Todos', 'Gastos', 'Citas'] as const).map((t) => ({ v: t, t }))}
           valor={tipo}

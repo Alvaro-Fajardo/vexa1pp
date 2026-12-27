@@ -45,8 +45,8 @@ type PantallaState = { tipo: 'nuevo' } | { tipo: 'ficha'; id: string } | null;
 const TABS: [TabId, string][] = [
   ['inicio', 'Inicio'],
   ['calendario', 'Calendario'],
-  ['registros', 'Registros'],
-  ['salario', 'Salario'],
+  ['registros', 'Gastos'],
+  ['salario', 'Ingresos'],
   ['ajustes', 'Ajustes'],
   ['manual', '📖 Manual'],
 ];
@@ -493,7 +493,7 @@ export default function App() {
           <Home
             registros={registros}
             abrir={abrir}
-            abrirSOS={() => abrirSOS()}
+            nuevo={nuevo}
             diasRestantes={diasRestantes}
             pruebaExpirada={pruebaExpirada}
             licenciaActivada={!!licencia}
@@ -551,11 +551,6 @@ export default function App() {
         )}
         {tab === 'manual' && <Manual />}
       </div>
-      {tab === 'inicio' && (
-        <button type="button" className="fab no-print" aria-label="Nuevo registro" onClick={nuevo}>
-          +
-        </button>
-      )}
       <nav className="nav no-print">
         <div className="nav-in">
           {TABS.map(([id, t]) => (

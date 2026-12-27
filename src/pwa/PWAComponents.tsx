@@ -20,7 +20,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
         style={compact ? undefined : { marginTop: 0 }}
       >
         <Download size={18} />
-        Instalar Vexa en el móvil
+        {compact ? 'Instalar app' : 'Instalar Vexa en el móvil'}
       </button>
     );
   }
@@ -35,7 +35,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
           style={compact ? undefined : { marginTop: 0 }}
         >
           <Smartphone size={18} />
-          Instalar en iPhone / iPad
+          {compact ? 'Instalar app' : 'Instalar en iPhone / iPad'}
         </button>
 
         {showGuide && (
@@ -66,7 +66,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
         style={compact ? undefined : { marginTop: 0 }}
       >
         <Smartphone size={18} />
-        Cómo instalar la app
+        {compact ? 'Instalar app' : 'Cómo instalar la app'}
       </button>
 
       {showGuide && (
