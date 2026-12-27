@@ -65,7 +65,7 @@ export const SOSModal: React.FC<{
   );
 
   const [seleccionado, setSeleccionado] = useState<string>(
-    initialMiembro || candidatos[0] || 'Yo'
+    initialMiembro || candidatos[0] || miembrosExtra[0] || 'Persona'
   );
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [locStatus, setLocStatus] = useState<string>('');
@@ -79,7 +79,7 @@ export const SOSModal: React.FC<{
           ? initialMiembro
           : candidatos.includes(prev)
           ? prev
-          : candidatos[0] || 'Yo'
+          : candidatos[0] || miembrosExtra[0] || 'Persona'
       );
       setCopiado(false);
       setLocStatus('');

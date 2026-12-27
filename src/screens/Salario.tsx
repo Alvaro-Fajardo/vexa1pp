@@ -571,8 +571,8 @@ export default function Salario({
   onCambiar: (persona: string, datos: SalarioPersona) => void;
   onNuevoMiembro: (nombre: string) => void;
 }) {
-  const personas = Array.from(new Set(['Yo', ...miembrosExtra]));
-  const [persona, setPersona] = useState('Yo');
+  const personas = miembrosExtra.length > 0 ? Array.from(new Set(miembrosExtra)) : ['Yo'];
+  const [persona, setPersona] = useState(personas[0]);
   const [nuevaPersona, setNuevaPersona] = useState('');
   const [verRegistro, setVerRegistro] = useState(false);
   // Formulario de ingreso según el tipo elegido en el desplegable

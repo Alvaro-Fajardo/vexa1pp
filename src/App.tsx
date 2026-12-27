@@ -65,6 +65,8 @@ export default function App() {
   const [fichasSalud, setFichasSalud] = useState<Record<string, FichaSalud>>({});
   const [salarios, setSalarios] = useState<Record<string, SalarioPersona>>({});
   const [entrado, setEntrado] = useState(false);
+  const [nombreUsuario, setNombreUsuario] = useState('');
+  const [nombreInput, setNombreInput] = useState('');
   const [tab, setTab] = useState<TabId>('inicio');
   const [pantalla, setPantalla] = useState<PantallaState>(null);
   const [sosOpen, setSosOpen] = useState(false);
@@ -85,6 +87,7 @@ export default function App() {
       const inicioGuardado = await cargar<number | null>('inicioPrueba', null);
       setInicioPrueba(inicioGuardado ?? Date.now());
       setEntrado(await cargar<boolean>('entrado', false));
+      setNombreUsuario(await cargar<string>('nombreUsuario', ''));
       setExtras(await cargar<string[]>('categorias', []));
       setMiembrosExtra(await cargar<string[]>('miembros', []));
       setVehiculosExtra(await cargar<string[]>('vehiculos', []));
@@ -171,6 +174,9 @@ export default function App() {
   useEffect(() => {
     if (listo) void guardar('entrado', entrado);
   }, [entrado, listo]);
+  useEffect(() => {
+    if (listo) void guardar('nombreUsuario', nombreUsuario);
+  }, [nombreUsuario, listo]);
   useEffect(() => {
     if (listo) void guardar('categorias', extras);
   }, [extras, listo]);
@@ -351,16 +357,54 @@ export default function App() {
     });
   };
 
+
+  // Al empezar se pregunta el nombre: sustituye a «Yo» en personas, registros,
+  // salarios y fichas de salud que ya existieran con ese nombre genérico.
+  const guardarNombreUsuario = () => {
+    const nombre = nombreInput.trim();
+    if (!nombre) return;
+    setNombreUsuario(nombre);
+    setMiembrosExtra((prev) => [nombre, ...prev.filter((m) => m !== nombre && m !== 'Yo')]);
+    setRegistros((prev) => prev.map((r) => (r.miembro === 'Yo' ? { ...r, miembro: nombre } : r)));
+    setSalarios((prev) => {
+      if (!prev['Yo'] || prev[nombre]) return prev;
+      const next = { ...prev, [nombre]: { ...prev['Yo'], persona: nombre } };
+      delete next['Yo'];
+      return next;
+    });
+    setFichasSalud((prev) => {
+      if (!prev['Yo'] || prev[nombre]) return prev;
+      const next = { ...prev, [nombre]: { ...prev['Yo'], nombreId: nombre } };
+      delete next['Yo'];
+      return next;
+    });
+  };
+
   // Restaurar una copia completa (archivo o nube): reemplaza el estado local.
   const restaurarCopia = (datos: DatosVexa) => {
-    setRegistros(datos.registros || []);
+    const renombrar = (n: string) => (n === 'Yo' && nombreUsuario ? nombreUsuario : n);
+    setRegistros((datos.registros || []).map((r) => ({ ...r, miembro: renombrar(r.miembro) })));
     setEscaneos(datos.escaneos || 0);
     setExtras(datos.categoriasExtra || []);
-    setMiembrosExtra(datos.personas || []);
-    setFichasSalud(datos.fichasSalud || {});
+    setMiembrosExtra(Array.from(new Set((datos.personas || []).map(renombrar))));
+    setFichasSalud(
+      Object.fromEntries(
+        Object.entries(datos.fichasSalud || {}).map(([k, v]) => [
+          renombrar(k),
+          { ...v, nombreId: renombrar(v.nombreId || k) },
+        ])
+      )
+    );
     setVehiculosExtra(datos.vehiculos || []);
     setVehiculosPerfiles(datos.vehiculosPerfiles || {});
-    setSalarios(datos.salarios || {});
+    setSalarios(
+      Object.fromEntries(
+        Object.entries(datos.salarios || {}).map(([k, v]) => [
+          renombrar(k),
+          { ...v, persona: renombrar(v.persona || k) },
+        ])
+      )
+    );
     setPantalla(null);
   };
 
@@ -408,6 +452,8 @@ export default function App() {
     // Ni la prueba ni la licencia Pro se reinician al borrar los datos:
     // la prueba no vuelve a empezar y quien pagó no pierde su activación.
     setEntrado(false);
+    setNombreUsuario('');
+    setNombreInput('');
     setTab('inicio');
     setPantalla(null);
   };
@@ -432,6 +478,44 @@ export default function App() {
             setEntrado(true);
           }}
         />
+      </>
+    );
+  }
+
+
+  if (!nombreUsuario) {
+    return (
+      <>
+        <OfflineIndicator />
+        <div className="app">
+          <h1>👋 Hola, ¿cómo te llamas?</h1>
+          <p className="gris">
+            Dinos tu nombre y la app te llamará así en tus gastos, ingresos y fichas,
+            en lugar de decir «Yo».
+          </p>
+          <label className="campo">
+            <span>Tu nombre</span>
+            <input
+              type="text"
+              autoFocus
+              placeholder="Ej. Álvaro"
+              value={nombreInput}
+              onChange={(e) => setNombreInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') guardarNombreUsuario();
+              }}
+              aria-label="Tu nombre"
+            />
+          </label>
+          <button
+            type="button"
+            className="btn"
+            disabled={!nombreInput.trim()}
+            onClick={guardarNombreUsuario}
+          >
+            Empezar
+          </button>
+        </div>
       </>
     );
   }

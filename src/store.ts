@@ -318,7 +318,9 @@ export function estadoPrueba(inicioMs: number, ahoraMs = Date.now()) {
 export const CATS_GASTO = ['Vehículos', 'Hogar', 'Seguros', 'Ocio', 'Salud', 'Colegio', 'Mascotas'];
 export const CATS_CITA = ['Salud', 'Vehículos', 'Colegio', 'Mascotas', 'Trámites'];
 export const CATS_BASE = ['Vehículos', 'Hogar', 'Seguros', 'Ocio', 'Salud', 'Colegio', 'Mascotas', 'Trámites'];
-export const MIEMBROS = ['Toda la familia', 'Yo', 'Mascota'];
+// La persona usuaria no es «Yo»: al empezar se le pregunta su nombre y ese
+// nombre entra en la lista de personas (miembrosExtra, el primero).
+export const MIEMBROS = ['Toda la familia', 'Mascota'];
 export const REPETICIONES = ['No se repite', 'Mensual', 'Anual'];
 export type TipoGasto = 'fijo' | 'ocasional';
 export const FRECUENCIAS_GASTO_FIJO = ['Semanal', 'Mensual', 'Trimestral', 'Semestral', 'Anual'] as const;
